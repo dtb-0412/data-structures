@@ -2,11 +2,15 @@
 #ifndef DEQUE_H
 #define DEQUE_H
 
+#ifdef DEBUG_MODE
+#include<format>
+#include<iostream>
+#endif // DEBUG_MODE
+
 #include"compare.hpp"
 #include"memory.hpp"
 
 #define USE_MSVC_BLOCK_SIZE
-//#define DEBUG_MODE
 
 template<class DequeVal>
 class _DequeConstIterator {
@@ -988,9 +992,6 @@ public:
 	}
 
 #ifdef DEBUG_MODE
-#include<format>
-#include<iostream>
-
 	void print_map() const {
 		const auto& myMap		= _data.map;
 		const auto& myMapSize	= _data.mapSize;

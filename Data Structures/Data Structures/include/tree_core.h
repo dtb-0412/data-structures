@@ -2,7 +2,11 @@
 #ifndef TREE_CORE_H
 #define TREE_CORE_H
 
-//#define DEBUG_MODE
+#ifdef DEBUG_MODE
+#include<iomanip>
+#include<iostream>
+#include<queue>
+#endif // DEBUG_MODE
 
 #include"compare.hpp"
 #include"concepts.hpp"
@@ -1130,10 +1134,6 @@ public:
 	}
 
 #ifdef DEBUG_MODE
-#include<iomanip>
-#include<iostream>
-#include<queue>
-
 	void _node_print(_NodePointer node) {
 		if constexpr (_isMap) {
 			std::cout << "<" << node->value.first << ", " << std::fixed << std::setprecision(1) << node->value.second << ">";
