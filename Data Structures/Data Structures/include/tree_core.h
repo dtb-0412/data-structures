@@ -153,21 +153,24 @@ public:
 };
 
 namespace traversal {
+	template<class BSTreeVal>
 	struct InOrder {
-		template<class BSTreeVal>
-		[[nodiscard]] static typename BSTreeVal::node_pointer first(typename BSTreeVal::node_pointer node) {
+		using node_pointer = typename BSTreeVal::node_pointer;
+
+		[[nodiscard]] static node_pointer first(node_pointer node) {
+			// Get the first in-order node
 			return BSTreeVal::min(node);
 		}
 
-		template<class BSTreeVal>
-		[[nodiscard]] static typename BSTreeVal::node_pointer last(typename BSTreeVal::node_pointer node) {
+		[[nodiscard]] static node_pointer last(node_pointer node) {
+			// Get the last in-order node
 			return BSTreeVal::max(node);
 		}
 
-		template<class BSTreeVal>
-		[[nodiscard]] static typename BSTreeVal::node_pointer next(typename BSTreeVal::node_pointer node) noexcept {
+		[[nodiscard]] static node_pointer next(node_pointer node) noexcept {
+			// Get the next in-order node
 			if (node->right->isNil) {  // Climb upwards, look for right subtree
-				for (auto currNode = node->parent;;) {
+				for (node_pointer currNode = node->parent;;) {
 					// Stop when reaching head or going upwards from a left subtree for the first time
 					if (currNode->isNil || node != currNode->right) {
 						return currNode; // Go from the rightmost node to head for end()
@@ -178,14 +181,14 @@ namespace traversal {
 			return BSTreeVal::min(node->right);
 		}
 
-		template<class BSTreeVal>
-		[[nodiscard]] static typename BSTreeVal::node_pointer prev(typename BSTreeVal::node_pointer node) noexcept {
+		[[nodiscard]] static node_pointer prev(node_pointer node) noexcept {
+			// Get the previous in-order node
 			if (node->isNil) { // Go back from end() to the rightmost node
 				return node->right;
 			}
 
 			if (node->left->isNil) {
-				for (auto currNode = node->parent;;) {
+				for (node_pointer currNode = node->parent;;) {
 					// Stop when reaching head or going upwards from a right subtree for the first time
 					if (currNode->isNil || node != currNode->left) {
 						return currNode;
@@ -197,19 +200,22 @@ namespace traversal {
 		}
 	};
 
+	template<class BSTreeVal>
 	struct PreOrder {
-		template<class BSTreeVal>
-		[[nodiscard]] static typename BSTreeVal::node_pointer first(typename BSTreeVal::node_pointer node) {
+		using node_pointer = typename BSTreeVal::node_pointer;
+
+		[[nodiscard]] static node_pointer first(node_pointer node) {
+			// Get the first pre-order node
 			return node;
 		}
 
-		template<class BSTreeVal>
-		[[nodiscard]] static typename BSTreeVal::node_pointer last(typename BSTreeVal::node_pointer node) {
+		[[nodiscard]] static node_pointer last(node_pointer node) {
+			// Get the last pre-order node
 			return BSTreeVal::preorder_last(node);
 		}
 
-		template<class BSTreeVal>
-		[[nodiscard]] static typename BSTreeVal::node_pointer next(typename BSTreeVal::node_pointer node) noexcept {
+		[[nodiscard]] static node_pointer next(node_pointer node) noexcept {
+			// Get the next pre-order node
 			if (!node->left->isNil) {
 				return node->left;
 			}
@@ -218,7 +224,7 @@ namespace traversal {
 				return node->right;
 			}
 
-			for (auto currNode = node->parent;;) {
+			for (node_pointer currNode = node->parent;;) {
 				if (currNode->isNil) { // Go from the last node to head for end()
 					return currNode;
 				}
@@ -230,13 +236,13 @@ namespace traversal {
 			}
 		}
 
-		template<class BSTreeVal>
-		[[nodiscard]] static typename BSTreeVal::node_pointer prev(typename BSTreeVal::node_pointer node) noexcept {
+		[[nodiscard]] static node_pointer prev(node_pointer node) noexcept {
+			// Get the previous pre-order node
 			if (node->isNil) { // Go back from end() to the last node in pre-order
 				return BSTreeVal::preorder_last(node->parent);
 			}
 			// Go to the last node of the left sibling subtree, otherwise to parent (or head for end())
-			const auto parent = node->parent;
+			const node_pointer parent = node->parent;
 			if (parent->isNil || node == parent->left || parent->left->isNil) {
 				return parent;
 			}
@@ -244,29 +250,31 @@ namespace traversal {
 		}
 	};
 
+	template<class BSTreeVal>
 	struct PostOrder {
-		template<class BSTreeVal>
-		[[nodiscard]] static typename BSTreeVal::node_pointer first(typename BSTreeVal::node_pointer node) {
+		using node_pointer = typename BSTreeVal::node_pointer;
+
+		[[nodiscard]] static node_pointer first(node_pointer node) {
+			// Get the first post-order node
 			return BSTreeVal::postorder_first(node);
 		}
 
-		template<class BSTreeVal>
-		[[nodiscard]] static typename BSTreeVal::node_pointer last(typename BSTreeVal::node_pointer node) {
+		[[nodiscard]] static node_pointer last(node_pointer node) {
+			// Get the last post-order node
 			return node;
 		}
 
-		template<class BSTreeVal>
-		[[nodiscard]] static typename BSTreeVal::node_pointer next(typename BSTreeVal::node_pointer node) noexcept {
-			// Go to the first node of the right sibling subtree, otherwise to parent (or head for end())
-			const auto parent = node->parent;
+		[[nodiscard]] static node_pointer next(node_pointer node) noexcept {
+			// Get the next post-order node
+			const node_pointer parent = node->parent;
 			if (parent->isNil || node == parent->right || parent->right->isNil) {
 				return parent;
 			}
 			return BSTreeVal::postorder_first(parent->right);
 		}
 
-		template<class BSTreeVal>
-		[[nodiscard]] static typename BSTreeVal::node_pointer prev(typename BSTreeVal::node_pointer node) noexcept {
+		[[nodiscard]] static node_pointer prev(node_pointer node) noexcept {
+			// Get the previous post-order node
 			if (node->isNil) { // Go back from end() to the root
 				return node->parent;
 			}
@@ -279,7 +287,7 @@ namespace traversal {
 				return node->left;
 			}
 
-			for (auto currNode = node->parent;;) {
+			for (node_pointer currNode = node->parent;;) {
 				if (currNode->isNil) {
 					return currNode;
 				}
@@ -293,18 +301,23 @@ namespace traversal {
 	};
 }
 
-template<class BSTreeVal, class Order = traversal::InOrder>
+template<
+	class BSTreeVal,
+	template<class> class Order = traversal::InOrder
+>
 class _BSTreeConstIterator {
 private:
 	using _NodePointer = typename BSTreeVal::node_pointer;
 
 public:
+	using traversal_order	= Order<BSTreeVal>;
 	using iterator_concept	= std::bidirectional_iterator_tag;
 	using iterator_category = std::bidirectional_iterator_tag;
 	using value_type		= typename BSTreeVal::value_type;
 	using difference_type	= typename BSTreeVal::difference_type;
 	using pointer			= typename BSTreeVal::const_pointer;
 	using reference			= const value_type&;
+
 
 	_BSTreeConstIterator() noexcept
 		: ptr() {}
@@ -321,7 +334,7 @@ public:
 	}
 
 	_BSTreeConstIterator& operator++() noexcept {
-		ptr = Order::template next<BSTreeVal>(ptr);
+		ptr = traversal_order::next(ptr);
 		return *this;
 	}
 
@@ -332,7 +345,7 @@ public:
 	}
 
 	_BSTreeConstIterator& operator--() noexcept {
-		ptr = Order::template prev<BSTreeVal>(ptr);
+		ptr = traversal_order::prev(ptr);
 		return *this;
 	}
 
@@ -346,7 +359,7 @@ public:
 		return ptr == other.ptr;
 	}
 
-	template<class NewOrder>
+	template<template<class> class NewOrder>
 	[[nodiscard]] _BSTreeConstIterator<BSTreeVal, NewOrder> rebind() const noexcept {
 		return _BSTreeConstIterator<BSTreeVal, NewOrder>(ptr);
 	}
@@ -355,13 +368,17 @@ public:
 	_NodePointer ptr;
 };
 
-template<class BSTreeVal, class Order = traversal::InOrder>
+template<
+	class BSTreeVal,
+	template<class> class Order = traversal::InOrder
+>
 class _BSTreeIterator : public _BSTreeConstIterator<BSTreeVal, Order> {
 private:
 		using _BaseIter = _BSTreeConstIterator<BSTreeVal, Order>;
 		using _BaseIter::_BaseIter;
 
 public:
+	using traversal_order	= Order<BSTreeVal>;
 	using iterator_concept	= std::bidirectional_iterator_tag;
 	using iterator_category = std::bidirectional_iterator_tag;
 	using value_type		= typename BSTreeVal::value_type;
@@ -399,7 +416,7 @@ public:
 		return temp;
 	}
 
-	template<class NewOrder>
+	template<template<class> class NewOrder>
 	[[nodiscard]] _BSTreeIterator<BSTreeVal, NewOrder> rebind() const noexcept {
 		return _BSTreeIterator<BSTreeVal, NewOrder>(this->ptr);
 	}
@@ -581,7 +598,7 @@ public:
 	}
 
 	[[nodiscard]] static node_pointer postorder_first(node_pointer node) noexcept {
-		// Get the first node in post-order traversal of subtree at node.
+		// Get the first node in post-order traversal of subtree at node
 		while (true) {
 			if (!node->left->isNil) { // Prioritize left subtree
 				node = node->left;
@@ -767,24 +784,28 @@ protected:
 		Move
 	};
 
-	template<class Order>
-	using _BaseIterator = std::conditional_t<_isMap, _BSTreeIterator<_MyVal, Order>, _BSTreeConstIterator<_MyVal, Order>>;
-	
-	template<class Order>
-	using _BaseConstIterator = _BSTreeConstIterator<_MyVal, Order>;
-
 public:
-	using iterator			= _BaseIterator<traversal::InOrder>;
-	using const_iterator	= _BaseConstIterator<traversal::InOrder>;
+	template<template<class> class Order>
+	using iterator_for = std::conditional_t<
+		_isMap,
+		_BSTreeIterator<_MyVal, Order>,
+		_BSTreeConstIterator<_MyVal, Order>
+	>;
+
+	template<template<class> class Order>
+	using const_iterator_for = _BSTreeConstIterator<_MyVal, Order>;
+
+	template<template<class> class Order>
+	using reverse_iterator_for = std::reverse_iterator<iterator_for<Order>>;
+
+	template<template<class> class Order>
+	using const_reverse_iterator_for = std::reverse_iterator<const_iterator_for<Order>>;
+
+	using iterator			= iterator_for<traversal::InOrder>;
+	using const_iterator	= const_iterator_for<traversal::InOrder>;
 
 	using reverse_iterator			= std::reverse_iterator<iterator>;
 	using const_reverse_iterator	= std::reverse_iterator<const_iterator>;
-
-	using preorder_iterator			= _BaseIterator<traversal::PreOrder>;
-	using const_preorder_iterator	= _BaseConstIterator<traversal::PreOrder>;
-
-	using postorder_iterator		= _BaseIterator<traversal::PostOrder>;
-	using const_postorder_iterator	= _BaseConstIterator<traversal::PostOrder>;
 
 	using node_handle			= typename Traits::node_handle;
 	using insert_return_type	= _InsertReturnType<iterator, node_handle>;
@@ -863,102 +884,75 @@ public:
 		return *this;
 	}
 
-	[[nodiscard]] iterator begin() noexcept {
-		return iterator(_data.head->left);
+	// Iterators for different traversal orders
+	template<template<class> class Order = traversal::InOrder>
+	[[nodiscard]] iterator_for<Order> root() noexcept {
+		return iterator_for<Order>(_data.head->parent);
 	}
 
-	[[nodiscard]] const_iterator begin() const noexcept {
-		return const_iterator(_data.head->left);
+	template<template<class> class Order = traversal::InOrder>
+	[[nodiscard]] const_iterator_for<Order> root() const noexcept {
+		return const_iterator_for<Order>(_data.head->parent);
 	}
 
-	[[nodiscard]] iterator end() noexcept {
-		return iterator(_data.head);
+	template<template<class> class Order = traversal::InOrder>
+	[[nodiscard]] iterator_for<Order> begin() noexcept {
+		return iterator_for<Order>(this->_get_first_node<Order<_MyVal>>());
 	}
 
-	[[nodiscard]] const_iterator end() const noexcept {
-		return const_iterator(_data.head);
+	template<template<class> class Order = traversal::InOrder>
+	[[nodiscard]] const_iterator_for<Order> begin() const noexcept {
+		return const_iterator_for<Order>(this->_get_first_node<Order<_MyVal>>());
 	}
 
-	[[nodiscard]] const_iterator cbegin() const noexcept {
-		return this->begin();
+	template<template<class> class Order = traversal::InOrder>
+	[[nodiscard]] iterator_for<Order> end() noexcept {
+		return iterator_for<Order>(_data.head);
 	}
 
-	[[nodiscard]] const_iterator cend() const noexcept {
-		return this->end();
+	template<template<class> class Order = traversal::InOrder>
+	[[nodiscard]] const_iterator_for<Order> end() const noexcept {
+		return const_iterator_for<Order>(_data.head);
 	}
 
-	[[nodiscard]] reverse_iterator rbegin() noexcept {
-		return reverse_iterator(this->end());
+	template<template<class> class Order = traversal::InOrder>
+	[[nodiscard]] const_iterator_for<Order> cbegin() const noexcept {
+		return this->begin<Order>();
 	}
 
-	[[nodiscard]] const_reverse_iterator rbegin() const noexcept {
-		return const_reverse_iterator(this->end());
+	template<template<class> class Order = traversal::InOrder>
+	[[nodiscard]] const_iterator_for<Order> cend() const noexcept {
+		return this->end<Order>();
 	}
 
-	[[nodiscard]] reverse_iterator rend() noexcept {
-		return reverse_iterator(this->begin());
+	template<template<class> class Order = traversal::InOrder>
+	[[nodiscard]] reverse_iterator_for<Order> rbegin() noexcept {
+		return reverse_iterator_for<Order>(this->end<Order>());
 	}
 
-	[[nodiscard]] const_reverse_iterator rend() const noexcept {
-		return const_reverse_iterator(this->begin());
+	template<template<class> class Order = traversal::InOrder>
+	[[nodiscard]] const_reverse_iterator_for<Order> rbegin() const noexcept {
+		return const_reverse_iterator_for<Order>(this->end<Order>());
 	}
 
-	[[nodiscard]] const_reverse_iterator crbegin() const noexcept {
-		return this->rbegin();
+	template<template<class> class Order = traversal::InOrder>
+	[[nodiscard]] reverse_iterator_for<Order> rend() noexcept {
+		return reverse_iterator_for<Order>(this->begin<Order>());
 	}
 
-	[[nodiscard]] const_reverse_iterator crend() const noexcept {
-		return this->rend();
+	template<template<class> class Order = traversal::InOrder>
+	[[nodiscard]] const_reverse_iterator_for<Order> rend() const noexcept {
+		return const_reverse_iterator_for<Order>(this->begin<Order>());
 	}
 
-	// Iterators for pre-order traversal.
-	[[nodiscard]] preorder_iterator preorder_begin() noexcept {
-		return preorder_iterator(_data.head->parent);
+	template<template<class> class Order = traversal::InOrder>
+	[[nodiscard]] const_reverse_iterator_for<Order> crbegin() const noexcept {
+		return this->rbegin<Order>();
 	}
 
-	[[nodiscard]] const_preorder_iterator preorder_begin() const noexcept {
-		return const_preorder_iterator(_data.head->parent);
-	}
-
-	[[nodiscard]] preorder_iterator preorder_end() noexcept {
-		return preorder_iterator(_data.head);
-	}
-
-	[[nodiscard]] const_preorder_iterator preorder_end() const noexcept {
-		return const_preorder_iterator(_data.head);
-	}
-
-	[[nodiscard]] const_preorder_iterator preorder_cbegin() const noexcept {
-		return this->preorder_begin();
-	}
-
-	[[nodiscard]] const_preorder_iterator preorder_cend() const noexcept {
-		return this->preorder_end();
-	}
-
-	// Iterators for post-order traversal.
-	[[nodiscard]] postorder_iterator postorder_begin() noexcept {
-		return postorder_iterator(_MyVal::postorder_first(_data.head->parent));
-	}
-
-	[[nodiscard]] const_postorder_iterator postorder_begin() const noexcept {
-		return const_postorder_iterator(_MyVal::postorder_first(_data.head->parent));
-	}
-
-	[[nodiscard]] postorder_iterator postorder_end() noexcept {
-		return postorder_iterator(_data.head);
-	}
-
-	[[nodiscard]] const_postorder_iterator postorder_end() const noexcept {
-		return const_postorder_iterator(_data.head);
-	}
-
-	[[nodiscard]] const_postorder_iterator postorder_cbegin() const noexcept {
-		return this->postorder_begin();
-	}
-
-	[[nodiscard]] const_postorder_iterator postorder_cend() const noexcept {
-		return this->postorder_end();
+	template<template<class> class Order = traversal::InOrder>
+	[[nodiscard]] const_reverse_iterator_for<Order> crend() const noexcept {
+		return this->rend<Order>();
 	}
 
 	/*
@@ -968,73 +962,92 @@ public:
 	A TreeView object contains two iterators: first and last marking the two ends of the view.
 	It also provides begin() and end() methods for compatibility with range-based for loops.
 	*/
-	template<class Order>
-	[[nodiscard]] TreeView<_BaseIterator<Order>> view() noexcept {
-		return this->_make_view<_BaseIterator<Order>, Order>(_data.head->parent, false);
-	}
 
-	template<class Order>
-	[[nodiscard]] TreeView<_BaseConstIterator<Order>> view() const noexcept {
-		return this->_make_view<_BaseConstIterator<Order>, Order>(_data.head->parent, false);
-	}
+	//template<class Iter>
+	//[[nodiscard]] TreeView<Iter> _make_view(_NodePointer root) const {
+	//	// Create a view of the entire tree or subtree at root
+	//	using Order = typename Iter::traversal_order;
 
-	template<class Order>
-	[[nodiscard]] TreeView<_BaseIterator<Order>> view(const_iterator where) noexcept {
-		return this->_make_view<_BaseIterator<Order>, Order>(where.ptr, true);
-	}
+	//	if (root->isNil) { // Empty view
+	//		return { Iter(_data.head), Iter(_data.head) };
+	//	}
 
-	template<class Order>
-	[[nodiscard]] TreeView<_BaseConstIterator<Order>> view(const_iterator where) const noexcept {
-		return this->_make_view<_BaseConstIterator<Order>, Order>(where.ptr, true);
-	}
+	//	if (root->parent->isNil) { // View of entire tree
+	//		return { Iter(this->_get_first_node<Order>()), Iter(_data.head) };
+	//	}
+	//	// View of subtree at root
+	//	const _NodePointer first = Order::first(root);
+	//	const _NodePointer last = Order::last(root);
+	//	return { Iter(first), Iter(Order::next(last)) };
+	//}
 
-	[[nodiscard]] auto inorder() noexcept {
-		return this->view<traversal::InOrder>();
-	}
+	//template<template<class> class Order>
+	//[[nodiscard]] TreeView<iterator_for<Order>> view() noexcept {
+	//	return this->_make_view<iterator_for<Order>>(_data.head->parent);
+	//}
 
-	[[nodiscard]] auto inorder() const noexcept {
-		return this->view<traversal::InOrder>();
-	}
+	//template<template<class> class Order>
+	//[[nodiscard]] TreeView<const_iterator_for<Order>> view() const noexcept {
+	//	return this->_make_view<const_iterator_for<Order>>(_data.head->parent);
+	//}
 
-	[[nodiscard]] auto inorder(const_iterator where) noexcept {
-		return this->view<traversal::InOrder>(where);
-	}
+	//template<template<class> class Order>
+	//[[nodiscard]] TreeView<iterator_for<Order>> view(const_iterator where) noexcept {
+	//	return this->_make_view<iterator_for<Order>>(where.ptr);
+	//}
 
-	[[nodiscard]] auto inorder(const_iterator where) const noexcept {
-		return this->view<traversal::InOrder>(where);
-	}
+	//template<template<class> class Order>
+	//[[nodiscard]] TreeView<const_iterator_for<Order>> view(const_iterator where) const noexcept {
+	//	return this->_make_view<const_iterator_for<Order>>(where.ptr);
+	//}
 
-	[[nodiscard]] auto preorder() noexcept {
-		return this->view<traversal::PreOrder>();
-	}
+	//[[nodiscard]] auto inorder() noexcept {
+	//	return this->view<traversal::InOrder>();
+	//}
 
-	[[nodiscard]] auto preorder() const noexcept {
-		return this->view<traversal::PreOrder>();
-	}
+	//[[nodiscard]] auto inorder() const noexcept {
+	//	return this->view<traversal::InOrder>();
+	//}
 
-	[[nodiscard]] auto preorder(const_iterator where) noexcept {
-		return this->view<traversal::PreOrder>(where);
-	}
+	//[[nodiscard]] auto inorder(const_iterator where) noexcept {
+	//	return this->view<traversal::InOrder>(where);
+	//}
 
-	[[nodiscard]] auto preorder(const_iterator where) const noexcept {
-		return this->view<traversal::PreOrder>(where);
-	}
+	//[[nodiscard]] auto inorder(const_iterator where) const noexcept {
+	//	return this->view<traversal::InOrder>(where);
+	//}
 
-	[[nodiscard]] auto postorder() noexcept {
-		return this->view<traversal::PostOrder>();
-	}
+	//[[nodiscard]] auto preorder() noexcept {
+	//	return this->view<traversal::PreOrder>();
+	//}
 
-	[[nodiscard]] auto postorder() const noexcept {
-		return this->view<traversal::PostOrder>();
-	}
+	//[[nodiscard]] auto preorder() const noexcept {
+	//	return this->view<traversal::PreOrder>();
+	//}
 
-	[[nodiscard]] auto postorder(const_iterator where) noexcept {
-		return this->view<traversal::PostOrder>(where);
-	}
+	//[[nodiscard]] auto preorder(const_iterator where) noexcept {
+	//	return this->view<traversal::PreOrder>(where);
+	//}
 
-	[[nodiscard]] auto postorder(const_iterator where) const noexcept {
-		return this->view<traversal::PostOrder>(where);
-	}
+	//[[nodiscard]] auto preorder(const_iterator where) const noexcept {
+	//	return this->view<traversal::PreOrder>(where);
+	//}
+
+	//[[nodiscard]] auto postorder() noexcept {
+	//	return this->view<traversal::PostOrder>();
+	//}
+
+	//[[nodiscard]] auto postorder() const noexcept {
+	//	return this->view<traversal::PostOrder>();
+	//}
+
+	//[[nodiscard]] auto postorder(const_iterator where) noexcept {
+	//	return this->view<traversal::PostOrder>(where);
+	//}
+
+	//[[nodiscard]] auto postorder(const_iterator where) const noexcept {
+	//	return this->view<traversal::PostOrder>(where);
+	//}
 
 	[[nodiscard]] reference min() noexcept {
 		return _data.head->left->value;
@@ -1877,46 +1890,32 @@ private:
 		return _data.head;
 	}
 
-	template<class Iter, class Order>
-	[[nodiscard]] TreeView<Iter> _make_view(_NodePointer node, bool isSubtree) const {
-		// Create a view of the entire tree or subtree at node
-		if (node->isNil) {
-			return { Iter(_data.head), Iter(_data.head) };
+	template<class Order>
+	[[nodiscard]] _NodePointer _get_first_node() const noexcept {
+		// Find the first node in traversal range for Order
+		if constexpr (std::same_as<Order, traversal::InOrder<_MyVal>>) {
+			return _data.head->left; // Optimized: Shortcut from sentinel to min node
 		}
-
-		const _NodePointer first	= Order::template first<_MyVal>(node);
-		const _NodePointer last		= isSubtree 
-			? Order::template next<_MyVal>(Order::template last<_MyVal>(node))
-			: _data.head;
-		return { Iter(first), Iter(last) };
-	}
-
-	template<class Iter, class Order>
-	[[nodiscard]] TreeView<Iter> _make_view2(_NodePointer node) const {
-		// Create a view of the entire tree or subtree at node
-		if (node->isNil) { // View of empty tree
-			return { Iter(_data.head), Iter(_data.head) };
+		else if constexpr (std::same_as<Order, traversal::PreOrder<_MyVal>>) {
+			return _data.head->parent;
 		}
+		else if constexpr (std::same_as<Order, traversal::PostOrder<_MyVal>>) {
+			/*
+			Optimized:
+			If a node has a left child then it cannot be the "leftmost" node of the subtree, because having a left child
+			means that it is no longer the "leftmost".
+			
+			Therefore, the first post-order node is guaranteed to be either:
+				- The leftmost node if it is a leaf node.
+				- The leftmost descendant of the leftmost node's right subtree if it has a right child.
 
-		if (node->parent->isNil) { // View of entire tree
-			if constexpr (std::same_as<Order, traversal::InOrder>) {
-				return { Iter(_data.head->left), Iter(_data.head) };
-			}
-			else if constexpr (std::same_as<Order, traversal::PreOrder>) {
-				return { Iter(node), Iter(_data.head) };
-			}
-			else {
-				return {
-					Iter(Order::template first<_MyVal>(_data.head->left)),
-					Iter(_data.head)
-				};
-			}
+			Whichever it is, we go directly to the leftmost node and search downwards from there instead of from root.
+			*/
+			return _MyVal::postorder_first(_data.head->left);
 		}
-		// View of subtree
-		const _NodePointer first	= Order::template first<_MyVal>(node);
-		const _NodePointer last		= Order::template last<_MyVal>(node);
-		return { Iter(first), Iter(Order::template next<_MyVal>((last)))
-		};
+		else {
+			static_assert(false, "Unknown traversal order");
+		}
 	}
 
 	void _check_max_size() const {
