@@ -8,6 +8,8 @@
 #include<queue>
 #endif // DEBUG_MODE
 
+#include<ranges>
+
 #include"compare.hpp"
 #include"concepts.hpp"
 #include"memory.hpp"
@@ -153,6 +155,11 @@ public:
 };
 
 namespace traversal {
+	/*
+	Tree traversal order API:
+	Provide classes that allow tree iterators to iterate in 3 common traversal orders: PreOrder, InOrder, PostOrder.
+	*/
+
 	template<class BSTreeVal>
 	struct InOrder {
 		using node_pointer = typename BSTreeVal::node_pointer;
@@ -361,6 +368,7 @@ public:
 
 	template<template<class> class NewOrder>
 	[[nodiscard]] _BSTreeConstIterator<BSTreeVal, NewOrder> rebind() const noexcept {
+		// Rebind self to a new traversal order, preserving the current node pointer.
 		return _BSTreeConstIterator<BSTreeVal, NewOrder>(ptr);
 	}
 
@@ -422,29 +430,92 @@ public:
 	}
 };
 
-template<class Iter>
-class TreeView {
+template<class Iter, class ConstIter>
+class TreeView : public std::ranges::view_interface<TreeView<Iter, ConstIter>> {
+	/*
+	Provide an interface for tree/subtree traversal in a specific order.
+	All iterators are invalidated whenever the underlying tree is modified.
+
+	TreeView is compatible with range-based for loops and STL algorithms.
+	*/
 public:
-	using iterator = Iter;
+	using iterator			= Iter;
+	using const_iterator	= ConstIter;
 
-	TreeView(iterator first, iterator last)
-		: first(first), last(last) {
+	using reverse_iterator			= std::reverse_iterator<iterator>;
+	using const_reverse_iterator	= std::reverse_iterator<const_iterator>;
+
+public:
+	TreeView(iterator root, iterator first, iterator last)
+		: _root(root), _first(first), _last(last) {}
+
+	[[nodiscard]] iterator root() noexcept {
+		return _root;
 	}
 
-	[[nodiscard]] iterator begin() const noexcept {
-		return first;
+	[[nodiscard]] const_iterator root() const noexcept {
+		return const_iterator(_root);
 	}
 
-	[[nodiscard]] iterator end() const noexcept {
-		return last;
+	[[nodiscard]] iterator begin() noexcept {
+		return _first;
+	}
+
+	[[nodiscard]] const_iterator begin() const noexcept {
+		return const_iterator(_first);
+	}
+
+	[[nodiscard]] iterator end() noexcept {
+		return _last;
+	}
+
+	[[nodiscard]] const_iterator end() const noexcept {
+		return const_iterator(_last);
+	}
+
+	[[nodiscard]] const_iterator cbegin() const noexcept {
+		return this->begin();
+	}
+
+	[[nodiscard]] const_iterator cend() const noexcept {
+		return this->end();
+	}
+
+	[[nodiscard]] reverse_iterator rbegin() noexcept {
+		return reverse_iterator(this->end());
+	}
+
+	[[nodiscard]] const_reverse_iterator rbegin() const noexcept {
+		return const_reverse_iterator(this->end());
+	}
+
+	[[nodiscard]] reverse_iterator rend() noexcept {
+		return reverse_iterator(this->begin());
+	}
+
+	[[nodiscard]] const_reverse_iterator rend() const noexcept {
+		return const_reverse_iterator(this->begin());
+	}
+
+	[[nodiscard]] const_reverse_iterator crbegin() const noexcept {
+		return this->rbegin();
+	}
+
+	[[nodiscard]] const_reverse_iterator crend() const noexcept {
+		return this->rend();
 	}
 
 	[[nodiscard]] bool is_empty() const noexcept {
-		return first == last;
+		return _first == _last;
 	}
 
-	iterator first;
-	iterator last;
+private:
+	iterator _root;		// Point to the root of subtree
+	iterator _first;	// Point to the first node in traversal order
+
+	// Point to the past-the-end node: either head sentinel if traversing the entire tree, 
+	// or a node outside the traversal range if traversing a subtree
+	iterator _last;
 };
 
 enum class _NodeChild {
@@ -540,7 +611,7 @@ struct _BSTreeNode {
 
 	node_pointer left;		// Left child
 	node_pointer right;		// Right child
-	node_pointer parent;
+	node_pointer parent;	// Parent node
 
 	value_type	value;
 
@@ -895,6 +966,29 @@ public:
 		return const_iterator_for<Order>(_data.head->parent);
 	}
 
+	/*
+	In the full-tree traversal context, traversal order does not affect the position of the iterator, it only
+	determines the iterator type and its traversal steps.
+	The following expressions return equivalent iterators (pointing to the same node):
+		tree.end<traversal::PreOrder>();
+		tree.end<traversal::InOrder>().rebind<traversal::PreOrder>();
+	or
+		tree.root(); // InOrder by default
+		tree.root<traversal::PostOrder>().rebind<traversal::InOrder>();
+
+	However, begin()/cbegin(), rend()/crend()) are exceptions to this.
+	begin() selects the starting node for the requested order:
+		- In-order: the leftmost node.
+		- Pre-order: the root node.
+		- Post-order: the leftmost leaf node.
+
+	rebind() preserves the current node; it does not move to the beginning of the new traversal order:
+		tree.begin<traversal::PreOrder>();								// Starts at the root.
+		
+		tree.begin<traversal::InOrder>().rebind<traversal::PreOrder>(); // Stays at the leftmost node.
+
+	These expressions need not point to the same node.
+	*/
 	template<template<class> class Order = traversal::InOrder>
 	[[nodiscard]] iterator_for<Order> begin() noexcept {
 		return iterator_for<Order>(this->_get_first_node<Order<_MyVal>>());
@@ -955,99 +1049,111 @@ public:
 		return this->rend<Order>();
 	}
 
-	/*
-	Tree view API:
-	Provide methods which return a TreeView object for the entire tree/subtree in a specific traversal order.
-	
-	A TreeView object contains two iterators: first and last marking the two ends of the view.
-	It also provides begin() and end() methods for compatibility with range-based for loops.
-	*/
+	// TreeView for different traversal orders
+	template<template<class> class Order>
+	[[nodiscard]] auto view() & noexcept {
+		return this->_make_view<iterator_for<Order>, const_iterator_for<Order>>(_data.head->parent);
+	}
 
-	//template<class Iter>
-	//[[nodiscard]] TreeView<Iter> _make_view(_NodePointer root) const {
-	//	// Create a view of the entire tree or subtree at root
-	//	using Order = typename Iter::traversal_order;
+	template<template<class> class Order>
+	[[nodiscard]] auto view() const& noexcept {
+		return this->_make_view<const_iterator_for<Order>, const_iterator_for<Order>>(_data.head->parent);
+	}
 
-	//	if (root->isNil) { // Empty view
-	//		return { Iter(_data.head), Iter(_data.head) };
-	//	}
+	// Prevent creating a TreeView for an rvalue tree, as it can lead to dangling references
+	template<template<class> class Order>
+	void view() const&& = delete;
 
-	//	if (root->parent->isNil) { // View of entire tree
-	//		return { Iter(this->_get_first_node<Order>()), Iter(_data.head) };
-	//	}
-	//	// View of subtree at root
-	//	const _NodePointer first = Order::first(root);
-	//	const _NodePointer last = Order::last(root);
-	//	return { Iter(first), Iter(Order::next(last)) };
-	//}
+	template<
+		template<class> class DestOrder,
+		template<class> class SrcOrder
+	>
+	[[nodiscard]] auto view(const_iterator_for<SrcOrder> where) & noexcept {
+		return this->_make_view<iterator_for<DestOrder>, const_iterator_for<DestOrder>>(where.ptr);
+	}
 
-	//template<template<class> class Order>
-	//[[nodiscard]] TreeView<iterator_for<Order>> view() noexcept {
-	//	return this->_make_view<iterator_for<Order>>(_data.head->parent);
-	//}
+	template<
+		template<class> class DestOrder,
+		template<class> class SrcOrder
+	>
+	[[nodiscard]] auto view(const_iterator_for<SrcOrder> where) const& noexcept {
+		return this->_make_view<const_iterator_for<DestOrder>, const_iterator_for<DestOrder>>(where.ptr);
+	}
 
-	//template<template<class> class Order>
-	//[[nodiscard]] TreeView<const_iterator_for<Order>> view() const noexcept {
-	//	return this->_make_view<const_iterator_for<Order>>(_data.head->parent);
-	//}
+	template<
+		template<class> class DestOrder,
+		template<class> class SrcOrder
+	>
+	void view(const_iterator_for<SrcOrder>) const&& = delete;
 
-	//template<template<class> class Order>
-	//[[nodiscard]] TreeView<iterator_for<Order>> view(const_iterator where) noexcept {
-	//	return this->_make_view<iterator_for<Order>>(where.ptr);
-	//}
+	[[nodiscard]] auto inorder() & noexcept {
+		return this->view<traversal::InOrder>();
+	}
 
-	//template<template<class> class Order>
-	//[[nodiscard]] TreeView<const_iterator_for<Order>> view(const_iterator where) const noexcept {
-	//	return this->_make_view<const_iterator_for<Order>>(where.ptr);
-	//}
+	[[nodiscard]] auto inorder() const& noexcept {
+		return this->view<traversal::InOrder>();
+	}
 
-	//[[nodiscard]] auto inorder() noexcept {
-	//	return this->view<traversal::InOrder>();
-	//}
+	void inorder() const&& = delete;
 
-	//[[nodiscard]] auto inorder() const noexcept {
-	//	return this->view<traversal::InOrder>();
-	//}
+	template<template<class> class Order>
+	[[nodiscard]] auto inorder(const_iterator_for<Order> where) & noexcept {
+		return this->view<traversal::InOrder>(where);
+	}
 
-	//[[nodiscard]] auto inorder(const_iterator where) noexcept {
-	//	return this->view<traversal::InOrder>(where);
-	//}
+	template<template<class> class Order>
+	[[nodiscard]] auto inorder(const_iterator_for<Order> where) const& noexcept {
+		return this->view<traversal::InOrder>(where);
+	}
 
-	//[[nodiscard]] auto inorder(const_iterator where) const noexcept {
-	//	return this->view<traversal::InOrder>(where);
-	//}
+	template<template<class> class Order>
+	void inorder(const_iterator_for<Order>) const&& = delete;
 
-	//[[nodiscard]] auto preorder() noexcept {
-	//	return this->view<traversal::PreOrder>();
-	//}
+	[[nodiscard]] auto preorder() & noexcept {
+		return this->view<traversal::PreOrder>();
+	}
 
-	//[[nodiscard]] auto preorder() const noexcept {
-	//	return this->view<traversal::PreOrder>();
-	//}
+	[[nodiscard]] auto preorder() const& noexcept {
+		return this->view<traversal::PreOrder>();
+	}
 
-	//[[nodiscard]] auto preorder(const_iterator where) noexcept {
-	//	return this->view<traversal::PreOrder>(where);
-	//}
+	void preorder() const&& = delete;
 
-	//[[nodiscard]] auto preorder(const_iterator where) const noexcept {
-	//	return this->view<traversal::PreOrder>(where);
-	//}
+	template<template<class> class Order>
+	[[nodiscard]] auto preorder(const_iterator_for<Order> where) & noexcept {
+		return this->view<traversal::PreOrder>(where);
+	}
 
-	//[[nodiscard]] auto postorder() noexcept {
-	//	return this->view<traversal::PostOrder>();
-	//}
+	template<template<class> class Order>
+	[[nodiscard]] auto preorder(const_iterator_for<Order> where) const& noexcept {
+		return this->view<traversal::PreOrder>(where);
+	}
 
-	//[[nodiscard]] auto postorder() const noexcept {
-	//	return this->view<traversal::PostOrder>();
-	//}
+	template<template<class> class Order>
+	void preorder(const_iterator_for<Order>) const&& = delete;
 
-	//[[nodiscard]] auto postorder(const_iterator where) noexcept {
-	//	return this->view<traversal::PostOrder>(where);
-	//}
+	[[nodiscard]] auto postorder() & noexcept {
+		return this->view<traversal::PostOrder>();
+	}
 
-	//[[nodiscard]] auto postorder(const_iterator where) const noexcept {
-	//	return this->view<traversal::PostOrder>(where);
-	//}
+	[[nodiscard]] auto postorder() const& noexcept {
+		return this->view<traversal::PostOrder>();
+	}
+
+	void postorder() const&& = delete;
+
+	template<template<class> class Order>
+	[[nodiscard]] auto postorder(const_iterator_for<Order> where) & noexcept {
+		return this->view<traversal::PostOrder>(where);
+	}
+
+	template<template<class> class Order>
+	[[nodiscard]] auto postorder(const_iterator_for<Order> where) const& noexcept {
+		return this->view<traversal::PostOrder>(where);
+	}
+
+	template<template<class> class Order>
+	void postorder(const_iterator_for<Order>) const&& = delete;
 
 	[[nodiscard]] reference min() noexcept {
 		return _data.head->left->value;
@@ -1902,20 +2008,37 @@ private:
 		else if constexpr (std::same_as<Order, traversal::PostOrder<_MyVal>>) {
 			/*
 			Optimized:
-			If a node has a left child then it cannot be the "leftmost" node of the subtree, because having a left child
-			means that it is no longer the "leftmost".
+			The path to the first post-order node follows left children until it reaches the leftmost node.
+			Use the cached leftmost node to skip that path from the root.
 			
-			Therefore, the first post-order node is guaranteed to be either:
-				- The leftmost node if it is a leaf node.
-				- The leftmost descendant of the leftmost node's right subtree if it has a right child.
-
-			Whichever it is, we go directly to the leftmost node and search downwards from there instead of from root.
+			If it is a leaf, it is the first node.
+			Otherwise, continue the post-order-first search in its right subtree, preferring a left child,
+			then a right child, until reaching a leaf.
+			The result need not be that subtree's min.
 			*/
 			return _MyVal::postorder_first(_data.head->left);
 		}
 		else {
 			static_assert(false, "Unknown traversal order");
 		}
+	}
+
+	template<class Iter, class ConstIter>
+	[[nodiscard]] TreeView<Iter, ConstIter> _make_view(_NodePointer root) const {
+		// Create a view of the entire tree or subtree at root
+		using Order = typename Iter::traversal_order;
+
+		if (root->isNil) { // Empty view
+			return { Iter(root), Iter(_data.head), Iter(_data.head) };
+		}
+
+		if (root->parent->isNil) { // View of the entire tree
+			return { Iter(root), Iter(this->_get_first_node<Order>()), Iter(_data.head) };
+		}
+		// View of subtree at root
+		const _NodePointer first	= Order::first(root);
+		const _NodePointer last		= Order::last(root);
+		return { Iter(root), Iter(first), Iter(Order::next(last)) };
 	}
 
 	void _check_max_size() const {
