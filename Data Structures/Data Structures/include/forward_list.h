@@ -1,4 +1,3 @@
-#pragma once
 #ifndef FORWARD_LIST_H
 #define FORWARD_LIST_H
 

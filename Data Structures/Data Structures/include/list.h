@@ -1,6 +1,5 @@
-#pragma once
-#ifndef LIST_HPP
-#define LIST_HPP
+#ifndef LIST_H
+#define LIST_H
 
 #include"compare.hpp"
 #include"memory.hpp"

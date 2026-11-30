@@ -1,10 +1,8 @@
-#pragma once
 #ifndef DYNAMIC_ARRAY_H
 #define DYNAMIC_ARRAY_H
 
 #include"compare.hpp"
 #include"memory.hpp"
-#include"type_traits.hpp"
 
 template<class DynamicArrVal>
 class _DynamicArrayConstIterator {

@@ -1,10 +1,9 @@
-#pragma once
 #ifndef RED_BLACK_TREE_H
 #define RED_BLACK_TREE_H
 
 #include"tree_core.h"
 
-enum _NodeColor : bool {
+enum class _NodeColor : bool {
 	RED,
 	BLACK
 };
@@ -26,7 +25,7 @@ public:
 	[[nodiscard]] static node_pointer construct_head() {
 		// Construct empty head sentinel with no value
 		const auto newHead = _BaseNode::construct_head();
-		newHead->color = BLACK;
+		newHead->color = _NodeColor::BLACK;
 		return newHead;
 	}
 
@@ -34,17 +33,28 @@ public:
 	[[nodiscard]] static node_pointer construct_node(node_pointer head, Args&&... args) {
 		// Construct node with value from args
 		const auto newNode = _BaseNode::construct_node(head, std::forward<Args>(args)...);
-		newNode->color = RED;
+		newNode->color = _NodeColor::RED;
 		return newNode;
 	}
 
 	_NodeColor color; // 1 byte boolean, whether node is red or black
 };
 
-template<class ValueT, class SizeT, class DiffT, class Ptr, class ConstPtr, class NodeT>
-class _RBTreeCore : public _BSTreeCore<ValueT, SizeT, DiffT, Ptr, ConstPtr, NodeT> {
+template<
+	class ValueT,
+	class SizeT,
+	class DiffT,
+	class Ptr,
+	class ConstPtr,
+	class Ref,
+	class ConstRef,
+	class NodeT
+>
+class _RBTreeCore : public
+	_BSTreeCore<ValueT, SizeT, DiffT, Ptr, ConstPtr, Ref, ConstRef, NodeT>
+{
 private:
-	using _BaseVal = _BSTreeCore<ValueT, SizeT, DiffT, Ptr, ConstPtr, NodeT>;
+	using _BaseVal = _BSTreeCore<ValueT, SizeT, DiffT, Ptr, ConstPtr, Ref, ConstRef, NodeT>;
 
 public:
 	using node_type		= typename _BaseVal::node_type;
@@ -58,13 +68,15 @@ public:
 
 	node_pointer insert(const _NodeLocation<node_pointer> location, node_pointer newNode) noexcept {
 		// Insert newNode at location
-		newNode->color	= RED; // Inserted node must be red
+		++size;
+
+		newNode->color	= _NodeColor::RED; // Inserted node must be red
 		newNode->parent = location.parent;
 		if (location.parent == head) {
 			head->left		= newNode;
 			head->right		= newNode;
 			head->parent	= newNode;
-			newNode->color	= BLACK; // Root node must be black
+			newNode->color	= _NodeColor::BLACK; // Root node must be black
 			return newNode;
 		}
 
@@ -81,13 +93,14 @@ public:
 			}
 		}
 
-		++size;
 		this->_fix_insert(newNode);
 		return newNode;
 	}
 
 	node_pointer extract(_BSTreeConstIterator<_RBTreeCore> where) noexcept {
 		// Extract node pointer by where
+		--size;
+
 		const node_pointer extracted = where.ptr;
 		++where; // Advance iterator for return
 
@@ -162,11 +175,7 @@ public:
 			std::swap(currNode->color, extracted->color);
 		}
 
-		if (size > 0) {
-			--size;
-		}
-
-		if (extracted->color == BLACK) {
+		if (extracted->color == _NodeColor::BLACK) {
 			this->_fix_extract(fixNode, fixParent);
 		}
 		return extracted;
@@ -182,116 +191,128 @@ public:
 
 private:
 	void _fix_insert(node_pointer newNode) {
-		for (node_pointer currNode = newNode; currNode->parent->color == RED;) {
+		for (node_pointer currNode = newNode; currNode->parent->color == _NodeColor::RED;) {
 			if (currNode->parent == currNode->parent->parent->left) { // Red-red in left subtree
-				const node_pointer parent_sibling = currNode->parent->parent->right;
-				if (parent_sibling->color == RED) { // Parent's currNode is red
-					parent_sibling->color			= BLACK;
-					currNode->parent->color			= BLACK;
-					currNode->parent->parent->color = RED;
+				const node_pointer right_uncle = currNode->parent->parent->right;
+				if (right_uncle->color == _NodeColor::RED) {
+					right_uncle->color				= _NodeColor::BLACK;
+					currNode->parent->color			= _NodeColor::BLACK;
+					currNode->parent->parent->color = _NodeColor::RED;
 					currNode = currNode->parent->parent;
 				}
-				else { // Parent's currNode is black
+				else {
 					if (currNode == currNode->parent->right) { // currNode is right child
 						currNode = currNode->parent;
-						this->rotate_left(currNode);
+						_BaseVal::rotate_left(currNode);
 					}
 
-					currNode->parent->color			= BLACK;
-					currNode->parent->parent->color = RED;
-					this->rotate_right(currNode->parent->parent);
+					currNode->parent->color			= _NodeColor::BLACK;
+					currNode->parent->parent->color = _NodeColor::RED;
+					_BaseVal::rotate_right(currNode->parent->parent);
 				}
 			}
 			else { // Red-red in right subtree
-				const node_pointer parent_sibling = currNode->parent->parent->left;
-				if (parent_sibling->color == RED) { // Parent's currNode is red
-					parent_sibling->color			= BLACK;
-					currNode->parent->color			= BLACK;
-					currNode->parent->parent->color = RED;
+				const node_pointer left_uncle = currNode->parent->parent->left;
+				if (left_uncle->color == _NodeColor::RED) {
+					left_uncle->color				= _NodeColor::BLACK;
+					currNode->parent->color			= _NodeColor::BLACK;
+					currNode->parent->parent->color = _NodeColor::RED;
 					currNode = currNode->parent->parent;
 				}
-				else { // Parent's currNode is black
+				else {
 					if (currNode == currNode->parent->left) { // currNode is left child
 						currNode = currNode->parent;
-						this->rotate_right(currNode);
+						_BaseVal::rotate_right(currNode);
 					}
 
-					currNode->parent->color			= BLACK;
-					currNode->parent->parent->color = RED;
-					this->rotate_left(currNode->parent->parent);
+					currNode->parent->color			= _NodeColor::BLACK;
+					currNode->parent->parent->color = _NodeColor::RED;
+					_BaseVal::rotate_left(currNode->parent->parent);
 				}
 			}
 		}
 
-		head->parent->color = BLACK; // Root node must be black
+		head->parent->color = _NodeColor::BLACK; // Root node must be black
 	}
 
 	void _fix_extract(node_pointer fixNode, node_pointer fixParent) {
-		for (; fixNode != head->parent && fixNode->color == BLACK; fixParent = fixNode->parent) {
+		for (; fixNode != head->parent && fixNode->color == _NodeColor::BLACK; fixParent = fixNode->parent) {
 			if (fixNode == fixParent->left) { // Fix left subtree
 				node_pointer currNode = fixParent->right;
-				if (currNode->color == RED) {
-					currNode->color		= BLACK;
-					fixParent->color	= RED;
-					this->rotate_left(fixParent);
+				if (currNode->color == _NodeColor::RED) {
+					currNode->color		= _NodeColor::BLACK;
+					fixParent->color	= _NodeColor::RED;
+
+					_BaseVal::rotate_left(fixParent);
 					currNode = fixParent->right;
 				}
 
 				if (currNode->isNil) {
 					fixNode = fixParent;
 				}
-				else if (currNode->left->color == BLACK && currNode->right->color == BLACK) {
-					currNode->color = RED;
+				else if (
+					currNode->left->color == _NodeColor::BLACK &&
+					currNode->right->color == _NodeColor::BLACK
+				) {
+					currNode->color = _NodeColor::RED;
 					fixNode = fixParent;
 				}
 				else {
-					if (currNode->right->color == BLACK) {
-						currNode->color			= RED;
-						currNode->left->color	= BLACK;
-						this->rotate_right(currNode);
+					if (currNode->right->color == _NodeColor::BLACK) {
+						currNode->color			= _NodeColor::RED;
+						currNode->left->color	= _NodeColor::BLACK;
+
+						_BaseVal::rotate_right(currNode);
 						currNode = fixParent->right;
 					}
 
 					currNode->color			= fixParent->color;
-					currNode->right->color	= BLACK;
-					fixParent->color		= BLACK;
-					this->rotate_left(fixParent);
+					currNode->right->color	= _NodeColor::BLACK;
+					fixParent->color		= _NodeColor::BLACK;
+
+					_BaseVal::rotate_left(fixParent);
 					break;
 				}
 			}
 			else { // Fix right subtree
 				node_pointer currNode = fixParent->left;
-				if (currNode->color == RED) {
-					currNode->color		= BLACK;
-					fixParent->color	= RED;
-					this->rotate_right(fixParent);
+				if (currNode->color == _NodeColor::RED) {
+					currNode->color		= _NodeColor::BLACK;
+					fixParent->color	= _NodeColor::RED;
+
+					_BaseVal::rotate_right(fixParent);
 					currNode = fixParent->left;
 				}
 
 				if (currNode->isNil) {
 					fixNode = fixParent;
 				}
-				else if (currNode->left->color == BLACK && currNode->right->color == BLACK) {
-					currNode->color = RED;
+				else if (
+					currNode->left->color == _NodeColor::BLACK &&
+					currNode->right->color == _NodeColor::BLACK
+				) {
+					currNode->color = _NodeColor::RED;
 					fixNode = fixParent;
 				}
 				else {
-					if (currNode->left->color == BLACK) {
-						currNode->color			= RED;
-						currNode->right->color	= BLACK;
-						this->rotate_left(currNode);
+					if (currNode->left->color == _NodeColor::BLACK) {
+						currNode->color			= _NodeColor::RED;
+						currNode->right->color	= _NodeColor::BLACK;
+
+						_BaseVal::rotate_left(currNode);
 						currNode = fixParent->left;
 					}
 					currNode->color			= fixParent->color;
-					currNode->left->color	= BLACK;
-					fixParent->color		= BLACK;
-					this->rotate_right(fixParent);
+					currNode->left->color	= _NodeColor::BLACK;
+					fixParent->color		= _NodeColor::BLACK;
+
+					_BaseVal::rotate_right(fixParent);
 					break;
 				}
 			}
 		}
 
-		fixNode->color = BLACK;
+		fixNode->color = _NodeColor::BLACK;
 	}
 };
 
@@ -313,8 +334,8 @@ public:
 	using difference_type	= typename _BaseTree::difference_type;
 	using pointer			= typename _BaseTree::pointer;
 	using const_pointer		= typename _BaseTree::const_pointer;
-	using reference			= value_type&;
-	using const_reference	= const value_type&;
+	using reference			= typename _BaseTree::reference;
+	using const_reference	= typename _BaseTree::const_reference;
 
 	using iterator			= typename _BaseTree::iterator;
 	using const_iterator	= typename _BaseTree::const_iterator;
@@ -325,7 +346,47 @@ public:
 	using node_handle			= typename _BaseTree::node_handle;
 	using insert_return_type	= typename _BaseTree::insert_return_type;
 
-	using _BaseTree::_BaseTree;
+public:
+	RedBlackTree()
+		: _BaseTree(key_compare()) {}
+
+	explicit RedBlackTree(const key_compare& comp)
+		: _BaseTree(comp) {}
+
+	template<std::input_iterator It, std::sentinel_for<It> Se>
+	RedBlackTree(It first, Se last)
+		: _BaseTree(std::move(first), std::move(last), key_compare()) {}
+
+	template<std::input_iterator It, std::sentinel_for<It> Se>
+	RedBlackTree(It first, Se last, const key_compare& comp)
+		: _BaseTree(std::move(first), std::move(last), comp) {}
+
+	RedBlackTree(std::initializer_list<value_type> initList)
+		: _BaseTree(initList, key_compare()) {}
+
+	RedBlackTree(std::initializer_list<value_type> initList, const key_compare& comp)
+		: _BaseTree(initList, comp) {}
+
+	RedBlackTree(const RedBlackTree& other)
+		: _BaseTree(other) {}
+
+	RedBlackTree(RedBlackTree&& other)
+		: _BaseTree(std::move(other)) {}
+
+	RedBlackTree& operator=(const RedBlackTree& other) {
+		_BaseTree::operator=(other);
+		return *this;
+	}
+
+	RedBlackTree& operator=(RedBlackTree&& other) noexcept(noexcept(_BaseTree::operator=(std::move(other)))) {
+		_BaseTree::operator=(std::move(other));
+		return *this;
+	}
+
+	RedBlackTree& operator=(std::initializer_list<value_type> initList) {
+		_BaseTree::operator=(initList);
+		return *this;
+	}
 
 	void swap(RedBlackTree& other) noexcept(noexcept(_BaseTree::swap(other))) {
 		_BaseTree::swap(other);
@@ -370,8 +431,8 @@ public:
 	using difference_type	= typename _BaseTree::difference_type;
 	using pointer			= typename _BaseTree::pointer;
 	using const_pointer		= typename _BaseTree::const_pointer;
-	using reference			= value_type&;
-	using const_reference	= const value_type&;
+	using reference			= typename _BaseTree::reference;
+	using const_reference	= typename _BaseTree::const_reference;
 
 	using iterator			= typename _BaseTree::iterator;
 	using const_iterator	= typename _BaseTree::const_iterator;
@@ -382,7 +443,53 @@ public:
 	using node_handle			= typename _BaseTree::node_handle;
 	using insert_return_type	= typename _BaseTree::insert_return_type;
 
-	using _BaseTree::_BaseTree;
+public:
+	RedBlackMultiTree()
+		: _BaseTree(key_compare()) {}
+
+	explicit RedBlackMultiTree(const key_compare& comp)
+		: _BaseTree(comp) {}
+
+	template<std::input_iterator It, std::sentinel_for<It> Se>
+	RedBlackMultiTree(It first, Se last)
+		: _BaseTree(std::move(first), std::move(last), key_compare()) {}
+
+	template<std::input_iterator It, std::sentinel_for<It> Se>
+	RedBlackMultiTree(It first, Se last, const key_compare& comp)
+		: _BaseTree(std::move(first), std::move(last), comp) {}
+
+	RedBlackMultiTree(std::initializer_list<value_type> initList)
+		: _BaseTree(initList, key_compare()) {}
+
+	RedBlackMultiTree(std::initializer_list<value_type> initList, const key_compare& comp)
+		: _BaseTree(initList, comp) {}
+
+	RedBlackMultiTree(const RedBlackMultiTree& other)
+		: _BaseTree(other) {}
+
+	RedBlackMultiTree(RedBlackMultiTree&& other)
+		: _BaseTree(std::move(other)) {}
+
+	RedBlackMultiTree& operator=(const RedBlackMultiTree& other) {
+		_BaseTree::operator=(other);
+		return *this;
+	}
+
+	RedBlackMultiTree& operator=(RedBlackMultiTree&& other) noexcept(noexcept(_BaseTree::operator=(std::move(other)))) {
+		_BaseTree::operator=(std::move(other));
+		return *this;
+	}
+
+	RedBlackMultiTree& operator=(std::initializer_list<value_type> initList) {
+		_BaseTree::operator=(initList);
+		return *this;
+	}
+
+	template<class... Args>
+	iterator emplace(Args&&... args) {
+		// Insert by perfectly forwarding args
+		return _BaseTree::emplace(std::forward<Args>(args)...).first;
+	}
 
 	void swap(RedBlackMultiTree& other) noexcept(noexcept(_BaseTree::swap(other))) {
 		_BaseTree::swap(other);

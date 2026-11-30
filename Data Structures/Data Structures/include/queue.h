@@ -1,6 +1,7 @@
-#pragma once
 #ifndef QUEUE_H
 #define QUEUE_H
+
+#include<functional>
 
 #include"deque.h"
 #include"dynamic_array.h"

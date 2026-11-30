@@ -1,16 +1,15 @@
-#pragma once
 #ifndef DEQUE_H
 #define DEQUE_H
 
 #ifdef DEBUG_MODE
 #include<format>
 #include<iostream>
+#include<string>
+#include<vector>
 #endif // DEBUG_MODE
 
 #include"compare.hpp"
 #include"memory.hpp"
-
-#define USE_MSVC_BLOCK_SIZE
 
 template<class DequeVal>
 class _DequeConstIterator {
@@ -249,8 +248,6 @@ public:
 											: _bytes <= 8 ? 2
 											:				1;
 #else
-#include<bit>
-
 	static constexpr std::size_t _blockSize = std::bit_floor(_rawBlockSize);
 #endif // USE_MSVC_BLOCK_SIZE
 
@@ -1257,8 +1254,10 @@ private:
 		const auto oldSize		= _data.size;
 		const auto remaining	= oldSize - offset;
 		if (offset < remaining) {
-			// Uncounted range is not bidirectional, so we must iterate forwards and reverse the constructed range
-			// when inserting at front to maintain elements order.
+			/*
+			Uncounted range is not bidirectional, so we must iterate forwards and reverse the constructed range
+			when inserting at front to maintain elements order.
+			*/
 			_DequeInsertGuard<Deque, _GrowthDirection::FRONT> guard(this, oldSize);
 			for (; first != last; ++first) {
 				this->_emplace_front(*first);

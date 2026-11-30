@@ -1,4 +1,3 @@
-#pragma once
 #ifndef AVL_TREE_H
 #define AVL_TREE_H
 
@@ -13,7 +12,7 @@ public:
 	using node_pointer	= typename _BaseNode::node_pointer;
 	using value_type	= typename _BaseNode::value_type;
 
-	using height_type	= uint8_t;
+	using height_type	= std::uint8_t;
 
 	using _BaseNode::left;
 	using _BaseNode::right;
@@ -43,17 +42,28 @@ public:
 	height_type	height;	// 1 byte unsigned int, assuming BinarySearch tree height <= 255
 };
 
-template<class ValueT, class SizeT, class DiffT, class Ptr, class ConstPtr, class NodeT>
-class _AVLTreeCore : public _BSTreeCore<ValueT, SizeT, DiffT, Ptr, ConstPtr, NodeT> {
+template<
+	class ValueT,
+	class SizeT,
+	class DiffT,
+	class Ptr,
+	class ConstPtr,
+	class Ref,
+	class ConstRef,
+	class NodeT
+>
+class _AVLTreeCore : public 
+	_BSTreeCore<ValueT, SizeT, DiffT, Ptr, ConstPtr, Ref, ConstRef, NodeT> 
+{
 private:
-	using _BaseVal = _BSTreeCore<ValueT, SizeT, DiffT, Ptr, ConstPtr, NodeT>;
+	using _BaseVal = _BSTreeCore<ValueT, SizeT, DiffT, Ptr, ConstPtr, Ref, ConstRef, NodeT>;
 
 public:
 	using node_type		= typename _BaseVal::node_type;
 	using node_pointer	= typename _BaseVal::node_pointer;
 
 	using height_type	= typename node_type::height_type;
-	using balance_type	= int8_t;
+	using balance_type	= std::int8_t;
 
 public:
 	using _BaseVal::head;
@@ -63,6 +73,9 @@ public:
 
 	node_pointer insert(const _NodeLocation<node_pointer> location, node_pointer newNode) noexcept {
 		// Insert newNode at location
+		++size;
+
+		newNode->height = 1;
 		newNode->parent = location.parent;
 		if (location.parent == head) { // First node in tree
 			head->left		= newNode;
@@ -84,15 +97,15 @@ public:
 			}
 		}
 
-		++size;
-		this->_fix_tree(location.parent, newNode);
+		this->_fix_tree(location.parent);
 		return newNode;
 	}
 
 	node_pointer extract(_BSTreeConstIterator<_AVLTreeCore> where) noexcept {
 		// Extract node pointed by where
-		const node_pointer extracted = where.ptr; // UB: where == _BSTree::end()
+		--size;
 
+		const node_pointer extracted = where.ptr; // UB: where == _BSTree::end()
 		if (size == 0) { // Extract final node
 			head->left		= head;
 			head->right		= head;
@@ -135,24 +148,16 @@ public:
 
 			fixNode = extracted->parent;
 			extracted->parent->replace_child(extracted, childNode);
-
-			if (!childNode->isNil) {
-				childNode->parent = extracted->parent;
-			}
 		}
 
-		if (size > 0) {
-			--size;
-		}
-
-		this->_fix_tree(fixNode, extracted);
+		this->_fix_tree(fixNode);
 		return extracted;
 	}
 
-	template<class ValueT>
-	node_pointer copy_node(node_pointer node, ValueT&& val) {
+	template<class T>
+	node_pointer copy_node(node_pointer node, T&& val) {
 		// Construct new node by copying or moving from node->value, preserving metadata
-		const auto newNode = node_type::construct_node(head, std::forward<ValueT>(val));
+		const auto newNode = node_type::construct_node(head, std::forward<T>(val));
 		newNode->height = node->height;
 		return newNode;
 	}
@@ -184,60 +189,41 @@ private:
 		_AVLTreeCore::_update_height(oldRoot->parent);
 	}
 
-	bool _try_rebalance(node_pointer node) noexcept {
+	node_pointer _try_rebalance(node_pointer node) noexcept {
 		// Check for imbalance and rotate if needed
 		const auto nodeBalance = _AVLTreeCore::_get_balance_factor(node);
 		if (nodeBalance < -1) { // Subtree at node is imbalance to the left
 			const auto leftBalance = _AVLTreeCore::_get_balance_factor(node->left);
-			if (leftBalance <= 0) { // Left - Left
-				this->_rotate_right(node);
-				return true;
-			}
-			else { // Left - Right
+			if (leftBalance > 0) {
 				this->_rotate_left(node->left);
-				this->_rotate_right(node);
-				return true;
 			}
+			this->_rotate_right(node);
+			return node->parent;
 		}
 
 		if (nodeBalance > 1) { // Subtree at node is imbalance to the right
 			const auto rightBalance = _AVLTreeCore::_get_balance_factor(node->right);
-			if (rightBalance >= 0) { // Right - Right
-				this->_rotate_left(node);
-				return true;
-			}
-			else { // Right - Left
+			if (rightBalance < 0) {
 				this->_rotate_right(node->right);
-				this->_rotate_left(node);
-				return true;
 			}
+			this->_rotate_left(node);
+			return node->parent;
 		}
-		return false;
+		return node;
 	}
 
-	void _fix_tree(node_pointer node, node_pointer newNode) noexcept {
+	void _fix_tree(node_pointer node) noexcept {
 		// Travel upwards from node to root, update node height and rebalance if needed
-		_AVLTreeCore::_update_height(newNode); // Reset node height for correct rebalancing
+		while (!node->isNil) {
+			const height_type oldHeight = node->height;
+			_AVLTreeCore::_update_height(node);
 
-		while (true) {
-			if (node->isNil) { // Reach head before rebalancing
+			const node_pointer root = this->_try_rebalance(node);
+			if (root->height == oldHeight) {
 				return;
 			}
-
-			_AVLTreeCore::_update_height(node);
-			if (this->_try_rebalance(node)) { // Rebalance, stop trying
-				break;
-			}
-			node = node->parent;
-		}
-
-		while (true) { // Update the remaining nodes height
-			node = node->parent;
-			if (node->isNil) {
-				return;
-			}
-
-			_AVLTreeCore::_update_height(node);
+			
+			node = root->parent;
 		}
 	}
 };
@@ -260,8 +246,8 @@ public:
 	using difference_type	= typename _BaseTree::difference_type;
 	using pointer			= typename _BaseTree::pointer;
 	using const_pointer		= typename _BaseTree::const_pointer;
-	using reference			= value_type&;
-	using const_reference	= const value_type&;
+	using reference			= typename _BaseTree::reference;
+	using const_reference	= typename _BaseTree::const_reference;
 
 	using iterator			= typename _BaseTree::iterator;
 	using const_iterator	= typename _BaseTree::const_iterator;
@@ -272,7 +258,47 @@ public:
 	using node_handle			= typename _BaseTree::node_handle;
 	using insert_return_type	= typename _BaseTree::insert_return_type;
 
-	using _BaseTree::_BaseTree;
+public:
+	AVLTree()
+		: _BaseTree(key_compare()) {}
+
+	explicit AVLTree(const key_compare& comp)
+		: _BaseTree(comp) {}
+
+	template<std::input_iterator It, std::sentinel_for<It> Se>
+	AVLTree(It first, Se last)
+		: _BaseTree(std::move(first), std::move(last), key_compare()) {}
+
+	template<std::input_iterator It, std::sentinel_for<It> Se>
+	AVLTree(It first, Se last, const key_compare& comp)
+		: _BaseTree(std::move(first), std::move(last), comp) {}
+
+	AVLTree(std::initializer_list<value_type> initList)
+		: _BaseTree(initList, key_compare()) {}
+
+	AVLTree(std::initializer_list<value_type> initList, const key_compare& comp)
+		: _BaseTree(initList, comp) {}
+
+	AVLTree(const AVLTree& other)
+		: _BaseTree(other) {}
+
+	AVLTree(AVLTree&& other)
+		: _BaseTree(std::move(other)) {}
+
+	AVLTree& operator=(const AVLTree& other) {
+		_BaseTree::operator=(other);
+		return *this;
+	}
+
+	AVLTree& operator=(AVLTree&& other) noexcept(noexcept(_BaseTree::operator=(std::move(other)))) {
+		_BaseTree::operator=(std::move(other));
+		return *this;
+	}
+
+	AVLTree& operator=(std::initializer_list<value_type> initList) {
+		_BaseTree::operator=(initList);
+		return *this;
+	}
 
 	void swap(AVLTree& other) noexcept(noexcept(_BaseTree::swap(other))) {
 		_BaseTree::swap(other);
@@ -317,8 +343,8 @@ public:
 	using difference_type	= typename _BaseTree::difference_type;
 	using pointer			= typename _BaseTree::pointer;
 	using const_pointer		= typename _BaseTree::const_pointer;
-	using reference			= value_type&;
-	using const_reference	= const value_type&;
+	using reference			= typename _BaseTree::reference;
+	using const_reference	= typename _BaseTree::const_reference;
 
 	using iterator			= typename _BaseTree::iterator;
 	using const_iterator	= typename _BaseTree::const_iterator;
@@ -329,7 +355,53 @@ public:
 	using node_handle			= typename _BaseTree::node_handle;
 	using insert_return_type	= typename _BaseTree::insert_return_type;
 
-	using _BaseTree::_BaseTree;
+public:
+	AVLMultiTree()
+		: _BaseTree(key_compare()) {}
+
+	explicit AVLMultiTree(const key_compare& comp)
+		: _BaseTree(comp) {}
+
+	template<std::input_iterator It, std::sentinel_for<It> Se>
+	AVLMultiTree(It first, Se last)
+		: _BaseTree(std::move(first), std::move(last), key_compare()) {}
+
+	template<std::input_iterator It, std::sentinel_for<It> Se>
+	AVLMultiTree(It first, Se last, const key_compare& comp)
+		: _BaseTree(std::move(first), std::move(last), comp) {}
+
+	AVLMultiTree(std::initializer_list<value_type> initList)
+		: _BaseTree(initList, key_compare()) {}
+
+	AVLMultiTree(std::initializer_list<value_type> initList, const key_compare& comp)
+		: _BaseTree(initList, comp) {}
+
+	AVLMultiTree(const AVLMultiTree& other)
+		: _BaseTree(other) {}
+
+	AVLMultiTree(AVLMultiTree&& other)
+		: _BaseTree(std::move(other)) {}
+
+	AVLMultiTree& operator=(const AVLMultiTree& other) {
+		_BaseTree::operator=(other);
+		return *this;
+	}
+
+	AVLMultiTree& operator=(AVLMultiTree&& other) noexcept(noexcept(_BaseTree::operator=(std::move(other)))) {
+		_BaseTree::operator=(std::move(other));
+		return *this;
+	}
+
+	AVLMultiTree& operator=(std::initializer_list<value_type> initList) {
+		_BaseTree::operator=(initList);
+		return *this;
+	}
+
+	template<class... Args>
+	iterator emplace(Args&&... args) {
+		// Insert by perfectly forwarding args
+		return _BaseTree::emplace(std::forward<Args>(args)...).first;
+	}
 
 	void swap(AVLMultiTree& other) noexcept(noexcept(_BaseTree::swap(other))) {
 		_BaseTree::swap(other);

@@ -440,14 +440,23 @@ Ordered associative container that stores unique or non-unique keys.
 - `operator=(initList)`: assign initList.
 
 **Accessors**
-- `begin()`: return an iterator to the smallest element.
-- `end()`: return an iterator past the largest element.
-- `cbegin()`: return a const iterator to the smallest element.
-- `cend()`: return a const iterator past the largest element.
-- `rbegin()`: return a reverse iterator to the largest element.
-- `rend()`: return a reverse iterator before the smallest element.
-- `crbegin()`: return a const reverse iterator to the largest element.
-- `crend()`: return a const reverse iterator before the smallest element.
+- `root()`: return an iterator to the root element.
+- `begin()`: return an iterator to the first element in a specific traversal order.
+- `end()`: return an iterator past the last element in a specific traversal order.
+- `cbegin()`: return a const iterator to the first element in a specific traversal order.
+- `cend()`: return a const iterator past the last element in a specific traversal order.
+- `rbegin()`: return a reverse iterator to the last element in a specific traversal order.
+- `rend()`: return a reverse iterator before the first element in a specific traversal order.
+- `crbegin()`: return a const reverse iterator to the last element in a specific traversal order.
+- `crend()`: return a const reverse iterator before the first element in a specific traversal order.
+- `view()`: return a tree view of the entire tree in a specific traversal order.
+- `view(where)`: return a tree view of the subtree at where in a specific traversal order.
+- `inorder()`: return an inorder tree view of the entire tree.
+- `inorder(where)`: return an inorder tree view of the subtree at where.
+- `preorder()`: return a preorder tree view of the entire tree.
+- `preorder(where)`: return a preorder tree view of the subtree at where.
+- `postorder()`: return a postorder tree view of the entire tree.
+- `postorder(where)`: return a postorder tree view of the subtree at where.
 - `min()`: get the smallest element.
 - `max()`: get the largest element.
 - `is_empty()`: check whether the Set or MultiSet is empty.
@@ -504,14 +513,23 @@ Ordered associative container that stores unique or non-unique key-value pairs.
 
 **Accessors**
 - `at(key)`: access the value mapped by `key` with key checking.
-- `begin()`: return an iterator to the smallest element.
-- `end()`: return an iterator past the largest element.
-- `cbegin()`: return a const iterator to the smallest element.
-- `cend()`: return a const iterator past the largest element.
-- `rbegin()`: return a reverse iterator to the largest element.
-- `rend()`: return a reverse iterator before the smallest element.
-- `crbegin()`: return a const reverse iterator to the largest element.
-- `crend()`: return a const reverse iterator before the smallest element.
+- `root()`: return an iterator to the root element.
+- `begin()`: return an iterator to the first element in a specific traversal order.
+- `end()`: return an iterator past the last element in a specific traversal order.
+- `cbegin()`: return a const iterator to the first element in a specific traversal order.
+- `cend()`: return a const iterator past the last element in a specific traversal order.
+- `rbegin()`: return a reverse iterator to the last element in a specific traversal order.
+- `rend()`: return a reverse iterator before the first element in a specific traversal order.
+- `crbegin()`: return a const reverse iterator to the last element in a specific traversal order.
+- `crend()`: return a const reverse iterator before the first element in a specific traversal order.
+- `view()`: return a tree view of the entire tree in a specific traversal order.
+- `view(where)`: return a tree view of the subtree at where in a specific traversal order.
+- `inorder()`: return an inorder tree view of the entire tree.
+- `inorder(where)`: return an inorder tree view of the subtree at where.
+- `preorder()`: return a preorder tree view of the entire tree.
+- `preorder(where)`: return a preorder tree view of the subtree at where.
+- `postorder()`: return a postorder tree view of the entire tree.
+- `postorder(where)`: return a postorder tree view of the subtree at where.
 - `min()`: get the smallest element.
 - `max()`: get the largest element.
 - `is_empty()`: check whether the Map or MultiMap is empty.
@@ -592,14 +610,23 @@ The following tree types expose the same ordered-associative API, with the tree 
 - `operator=(initList)`: assign initList.
 
 **Accessors**
-- `begin()`: return an iterator to the smallest element.
-- `end()`: return an iterator past the largest element.
-- `cbegin()`: return a const iterator to the smallest element.
-- `cend()`: return a const iterator past the largest element.
-- `rbegin()`: return a reverse iterator to the largest element.
-- `rend()`: return a reverse iterator before the smallest element.
-- `crbegin()`: return a const reverse iterator to the largest element.
-- `crend()`: return a const reverse iterator before the smallest element.
+- `root()`: return an iterator to the root element.
+- `begin()`: return an iterator to the first element in a specific traversal order.
+- `end()`: return an iterator past the last element in a specific traversal order.
+- `cbegin()`: return a const iterator to the first element in a specific traversal order.
+- `cend()`: return a const iterator past the last element in a specific traversal order.
+- `rbegin()`: return a reverse iterator to the last element in a specific traversal order.
+- `rend()`: return a reverse iterator before the first element in a specific traversal order.
+- `crbegin()`: return a const reverse iterator to the last element in a specific traversal order.
+- `crend()`: return a const reverse iterator before the first element in a specific traversal order.
+- `view()`: return a tree view of the entire tree in a specific traversal order.
+- `view(where)`: return a tree view of the subtree at where in a specific traversal order.
+- `inorder()`: return an inorder tree view of the entire tree.
+- `inorder(where)`: return an inorder tree view of the subtree at where.
+- `preorder()`: return a preorder tree view of the entire tree.
+- `preorder(where)`: return a preorder tree view of the subtree at where.
+- `postorder()`: return a postorder tree view of the entire tree.
+- `postorder(where)`: return a postorder tree view of the subtree at where.
 - `min()`: get the smallest element.
 - `max()`: get the largest element.
 - `is_empty()`: check whether the Tree is empty.

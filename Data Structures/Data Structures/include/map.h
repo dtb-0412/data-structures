@@ -1,4 +1,3 @@
-#pragma once
 #ifndef MAP_H
 #define MAP_H
 
@@ -122,6 +121,7 @@ public:
 	using node_handle	= _NodeHandle<_NodeHandleMapBase, node_type, key_type, T2>;
 
 	class value_compare {
+	public:
 		[[nodiscard]] bool operator()(const value_type& lhs, const value_type& rhs) const {
 			// Compare nodes by comparing map key
 			return comp(lhs.first, rhs.first);
@@ -143,8 +143,8 @@ public:
 	template<class... Args>
 	using in_place_key_extractor = _InPlaceMapKeyExtractor<key_type, Args...>;
 
-	template<class T1, class T2>
-	static const key_type& key_from_node(const std::pair<T1, T2>& val) {
+	template<class KeyT, class T>
+	static const key_type& key_from_node(const std::pair<KeyT, T>& val) {
 		return val.first;
 	}
 };
@@ -171,8 +171,8 @@ public:
 	using difference_type	= typename _BaseTree::difference_type;
 	using pointer			= typename _BaseTree::pointer;
 	using const_pointer		= typename _BaseTree::const_pointer;
-	using reference			= value_type&;
-	using const_reference	= const value_type&;
+	using reference			= typename _BaseTree::reference;
+	using const_reference	= typename _BaseTree::const_reference;
 
 	using iterator			= typename _BaseTree::iterator;
 	using const_iterator	= typename _BaseTree::const_iterator;
@@ -183,17 +183,62 @@ public:
 	using node_handle			= typename _BaseTree::node_handle;
 	using insert_return_type	= typename _BaseTree::insert_return_type;
 
-	using _BaseTree::_BaseTree;
+public:
+	Map()
+		: _BaseTree(key_compare()) {}
+
+	explicit Map(const key_compare& comp)
+		: _BaseTree(comp) {}
+
+	template<std::input_iterator It, std::sentinel_for<It> Se>
+	Map(It first, Se last)
+		: _BaseTree(std::move(first), std::move(last), key_compare()) {}
+
+	template<std::input_iterator It, std::sentinel_for<It> Se>
+	Map(It first, Se last, const key_compare& comp)
+		: _BaseTree(std::move(first), std::move(last), comp) {}
+
+	Map(std::initializer_list<value_type> initList)
+		: _BaseTree(initList, key_compare()) {}
+
+	Map(std::initializer_list<value_type> initList, const key_compare& comp)
+		: _BaseTree(initList, comp) {}
+
+	Map(const Map& other)
+		: _BaseTree(other) {}
+
+	Map(Map&& other)
+		: _BaseTree(std::move(other)) {}
+
+	Map& operator=(const Map& other) {
+		_BaseTree::operator=(other);
+		return *this;
+	}
+
+	Map& operator=(Map&& other) noexcept(noexcept(_BaseTree::operator=(std::move(other)))) {
+		_BaseTree::operator=(std::move(other));
+		return *this;
+	}
+
+	Map& operator=(std::initializer_list<value_type> initList) {
+		_BaseTree::operator=(initList);
+		return *this;
+	}
 
 	mapped_type& operator[](const key_type& key) {
 		// Insert key-value pair if key is absent (value is value-initialized), otherwise return reference to the value mapped by key
 		return this->_try_emplace(key).first->value.second;
 	}
 
+	mapped_type& operator[](key_type&& key) {
+		// Insert key-value pair if key is absent (value is value-initialized), otherwise return reference to the value mapped by key
+		return this->_try_emplace(std::move(key)).first->value.second;
+	}
+
 	[[nodiscard]] mapped_type& at(const key_type& key) {
 		// Return reference to the value mapped by key
-		const auto result = this->_find_lower_bound(key);
-		if (!this->_is_lower_bound_duplicate(result.bound, key)) {
+		const auto result = _BaseTree::_find_lower_bound(key);
+		if (!_BaseTree::_is_lower_bound_duplicate(result.bound, key)) {
 			this->_subscription_error();
 		}
 		return result.bound->value.second;
@@ -201,8 +246,8 @@ public:
 
 	[[nodiscard]] const mapped_type& at(const key_type& key) const {
 		// Return reference to the value mapped by key
-		const auto result = this->_find_lower_bound(key);
-		if (!this->_is_lower_bound_duplicate(result.bound, key)) {
+		const auto result = _BaseTree::_find_lower_bound(key);
+		if (!_BaseTree::_is_lower_bound_duplicate(result.bound, key)) {
 			this->_subscription_error();
 		}
 		return result.bound->value.second;
@@ -225,15 +270,29 @@ public:
 	template<class... Args>
 	iterator try_emplace_hint(const_iterator hint, const key_type& key, Args&&... args) {
 		// Insert with hint by constructing in place using args and copying from key, does not construct whole node unless key is absent
-		const auto result = this->_try_emplace_hint(hint.ptr, key, std::forward<Args>(args)...);
-		return iterator(result);
+		return iterator(this->_try_emplace_hint(hint.ptr, key, std::forward<Args>(args)...));
 	}
 
 	template<class... Args>
 	iterator try_emplace_hint(const_iterator hint, key_type&& key, Args&&... args) {
 		// Insert with hint by constructing in place using args and moving from key, does not construct whole node unless key is absent
-		const auto result = this->_try_emplace_hint(hint.ptr, std::move(key), std::forward<Args>(args)...);
-		return iterator(result);
+		return iterator(this->_try_emplace_hint(hint.ptr, std::move(key), std::forward<Args>(args)...));
+	}
+
+	using _BaseTree::insert;
+
+	template<class ValueT>
+		requires std::constructible_from<value_type, ValueT>
+	std::pair<iterator, bool> insert(ValueT&& val) {
+		// Insert by perfectly forwarding val
+		return _BaseTree::emplace(std::forward<ValueT>(val));
+	}
+
+	template<class ValueT>
+		requires std::constructible_from<value_type, ValueT>
+	iterator insert(const_iterator where, ValueT&& val) {
+		// Insert by perfectly forwarding val at where
+		return _BaseTree::emplace_hint(where, std::forward<ValueT>(val));
 	}
 
 	template<class MappedT>
@@ -253,15 +312,13 @@ public:
 	template<class MappedT>
 	iterator insert_or_assign_hint(const_iterator hint, const key_type& key, MappedT&& mapped) {
 		// Insert key-value pair if key is absent, otherwise assign mapped to the value mapped by key
-		const auto result = this->_insert_or_assign_hint(hint.ptr, key, std::forward<MappedT>(mapped));
-		return iterator(result);
+		return iterator(this->_insert_or_assign_hint(hint.ptr, key, std::forward<MappedT>(mapped)));
 	}
 
 	template<class MappedT>
 	iterator insert_or_assign_hint(const_iterator hint, key_type&& key, MappedT&& mapped) {
 		// Insert key-value pair if key is absent, otherwise assign mapped to the value mapped by key
-		const auto result = this->_insert_or_assign_hint(hint.ptr, std::move(key), std::forward<MappedT>(mapped));
-		return iterator(result);
+		return iterator(this->_insert_or_assign_hint(hint.ptr, std::move(key), std::forward<MappedT>(mapped)));
 	}
 
 	void swap(Map& other) noexcept(noexcept(_BaseTree::swap(other))) {
@@ -358,6 +415,18 @@ private:
 	}
 };
 
+template<class It>
+using _GuideKeyType = std::remove_cvref_t<typename std::iter_value_t<It>::first_type>;
+
+template<class It>
+using _GuideMappedType = std::remove_cvref_t<typename std::iter_value_t<It>::second_type>;
+
+template<std::input_iterator It, std::sentinel_for<It> Se, class Comp = std::less<_GuideKeyType<It>>>
+Map(It, Se, Comp = Comp()) -> Map<_GuideKeyType<It>, _GuideMappedType<It>, Comp>;
+
+template<class T1, class T2, class Comp = std::less<T1>>
+Map(std::initializer_list<std::pair<T1, T2>>, Comp = Comp()) -> Map<T1, T2, Comp>;
+
 template<class T1, class T2, class Comp>
 void swap(Map<T1, T2, Comp>& lhs, Map<T1, T2, Comp>& rhs) noexcept(noexcept(lhs.swap(rhs))) {
 	lhs.swap(rhs);
@@ -395,8 +464,8 @@ public:
 	using difference_type	= typename _BaseTree::difference_type;
 	using pointer			= typename _BaseTree::pointer;
 	using const_pointer		= typename _BaseTree::const_pointer;
-	using reference			= value_type&;
-	using const_reference	= const value_type&;
+	using reference			= typename _BaseTree::reference;
+	using const_reference	= typename _BaseTree::const_reference;
 
 	using iterator			= typename _BaseTree::iterator;
 	using const_iterator	= typename _BaseTree::const_iterator;
@@ -407,26 +476,67 @@ public:
 	using node_handle			= typename _BaseTree::node_handle;
 	using insert_return_type	= typename _BaseTree::insert_return_type;
 
-	using _BaseTree::_BaseTree;
+public:
+	MultiMap()
+		: _BaseTree(key_compare()) {}
+
+	explicit MultiMap(const key_compare& comp)
+		: _BaseTree(comp) {}
+
+	template<std::input_iterator It, std::sentinel_for<It> Se>
+	MultiMap(It first, Se last)
+		: _BaseTree(std::move(first), std::move(last), key_compare()) {}
+
+	template<std::input_iterator It, std::sentinel_for<It> Se>
+	MultiMap(It first, Se last, const key_compare& comp)
+		: _BaseTree(std::move(first), std::move(last), comp) {}
+
+	MultiMap(std::initializer_list<value_type> initList)
+		: _BaseTree(initList, key_compare()) {}
+
+	MultiMap(std::initializer_list<value_type> initList, const key_compare& comp)
+		: _BaseTree(initList, comp) {}
+
+	MultiMap(const MultiMap& other)
+		: _BaseTree(other) {}
+
+	MultiMap(MultiMap&& other)
+		: _BaseTree(std::move(other)) {}
+
+	MultiMap& operator=(const MultiMap& other) {
+		_BaseTree::operator=(other);
+		return *this;
+	}
+
+	MultiMap& operator=(MultiMap&& other) noexcept(noexcept(_BaseTree::operator=(std::move(other)))) {
+		_BaseTree::operator=(std::move(other));
+		return *this;
+	}
+
+	MultiMap& operator=(std::initializer_list<value_type> initList) {
+		_BaseTree::operator=(initList);
+		return *this;
+	}
 
 	template<class... Args>
 	iterator emplace(Args&&... args) {
+		// Insert by perfectly forwarding args
 		return _BaseTree::emplace(std::forward<Args>(args)...).first;
 	}
 
 	using _BaseTree::insert;
 
 	template<class ValueT>
-	iterator insert(ValueT&& val)
 		requires std::constructible_from<value_type, ValueT>
-	{
-		return this->emplace(std::forward<ValueT>(val));
+	iterator insert(ValueT&& val) {
+		// Insert by perfectly forwarding val
+		return _BaseTree::emplace(std::forward<ValueT>(val)).first;
 	}
 
 	template<class ValueT>
-	iterator insert(const_iterator where, ValueT&& val)
 		requires std::constructible_from<value_type, ValueT>
-	{
+	iterator insert(const_iterator where, ValueT&& val) {
+		// Insert by perfectly forwarding val at where
 		return _BaseTree::emplace_hint(where, std::forward<ValueT>(val));
 	}
 
@@ -434,6 +544,12 @@ public:
 		_BaseTree::swap(other);
 	}
 };
+
+template<std::input_iterator It, std::sentinel_for<It> Se, class Comp = std::less<_GuideKeyType<It>>>
+MultiMap(It, Se, Comp = Comp()) -> MultiMap<_GuideKeyType<It>, _GuideMappedType<It>, Comp>;
+
+template<class T1, class T2, class Comp = std::less<T1>>
+MultiMap(std::initializer_list<std::pair<T1, T2>>, Comp = Comp()) -> MultiMap<T1, T2, Comp>;
 
 template<class T1, class T2, class Comp>
 void swap(MultiMap<T1, T2, Comp>& lhs, MultiMap<T1, T2, Comp>& rhs) noexcept(noexcept(lhs.swap(rhs))) {

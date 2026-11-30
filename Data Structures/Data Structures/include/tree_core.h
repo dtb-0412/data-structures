@@ -1,4 +1,3 @@
-#pragma once
 #ifndef TREE_CORE_H
 #define TREE_CORE_H
 
@@ -8,10 +7,7 @@
 #include<queue>
 #endif // DEBUG_MODE
 
-#include<ranges>
-
 #include"compare.hpp"
-#include"concepts.hpp"
 #include"memory.hpp"
 
 template<class It, class NodeHndl>
@@ -93,11 +89,11 @@ public:
 		lhs.swap(rhs);
 	}
 
-	static _NodeHandle make(_NodePointer ptr) {
+private:
+	static _NodeHandle _make(_NodePointer ptr) {
 		return _NodeHandle(ptr);
 	}
 
-private:
 	void _clear() noexcept {
 		if (_ptr) {
 			NodeT::free_node(this->_release());
@@ -323,8 +319,7 @@ public:
 	using value_type		= typename BSTreeVal::value_type;
 	using difference_type	= typename BSTreeVal::difference_type;
 	using pointer			= typename BSTreeVal::const_pointer;
-	using reference			= const value_type&;
-
+	using reference			= typename BSTreeVal::const_reference;
 
 	_BSTreeConstIterator() noexcept
 		: ptr() {}
@@ -392,7 +387,7 @@ public:
 	using value_type		= typename BSTreeVal::value_type;
 	using difference_type	= typename BSTreeVal::difference_type;
 	using pointer			= typename BSTreeVal::pointer;
-	using reference			= value_type&;
+	using reference			= typename BSTreeVal::reference;
 
 	[[nodiscard]] reference operator*() const noexcept {
 		return const_cast<reference>(_BaseIter::operator*());
@@ -434,8 +429,12 @@ template<class Iter, class ConstIter>
 class TreeView : public std::ranges::view_interface<TreeView<Iter, ConstIter>> {
 	/*
 	Provide an interface for tree/subtree traversal in a specific order.
-	All iterators are invalidated whenever the underlying tree is modified.
 
+	Iterators are invalidated after any structural changes to the tree,
+	which includes any operations that may require rebalancing.
+	The only exception to this is modifying the mapped values of a node
+	that stores a key-value pair.
+	
 	TreeView is compatible with range-based for loops and STL algorithms.
 	*/
 public:
@@ -510,12 +509,9 @@ public:
 	}
 
 private:
-	iterator _root;		// Point to the root of subtree
-	iterator _first;	// Point to the first node in traversal order
-
-	// Point to the past-the-end node: either head sentinel if traversing the entire tree, 
-	// or a node outside the traversal range if traversing a subtree
-	iterator _last;
+	iterator _root;		// Root of tree/subtree
+	iterator _first;	// First node in traversal order
+	iterator _last;		// Past-the-end node
 };
 
 enum class _NodeChild {
@@ -604,7 +600,7 @@ struct _BSTreeNode {
 			return;
 		}
 
-		if (newChild) {
+		if (!newChild->isNil) {
 			newChild->parent = oldChild->parent;
 		}
 	}
@@ -618,7 +614,16 @@ struct _BSTreeNode {
 	bool isNil; // 1 byte boolean, whether node is head sentinel or child of leaf nodes
 };
 
-template<class ValueT, class SizeT, class DiffT, class Ptr, class ConstPtr, class NodeT>
+template<
+	class ValueT,
+	class SizeT,
+	class DiffT,
+	class Ptr,
+	class ConstPtr,
+	class Ref,
+	class ConstRef,
+	class NodeT
+>
 class _BSTreeCore {
 public:
 	using node_type		= NodeT;
@@ -629,6 +634,8 @@ public:
 	using difference_type	= DiffT;
 	using pointer			= Ptr;
 	using const_pointer		= ConstPtr;
+	using reference			= Ref;
+	using const_reference	= ConstRef;
 
 public:
 	_BSTreeCore() noexcept
@@ -828,6 +835,13 @@ struct _SubtreeCopyGuard {
 
 template<class Traits, template<class...> class BSTreeVal>
 class _BSTree {
+protected:
+	static constexpr bool _isMulti	= Traits::isMulti;
+	static constexpr bool _isMap	= Traits::isMap;
+
+	using _NodeType		= typename Traits::node_type;
+	using _NodePointer	= typename Traits::node_pointer;
+
 public:
 	using key_type		= typename Traits::key_type;
 	using key_compare	= typename Traits::key_compare;
@@ -836,19 +850,22 @@ public:
 	using value_type		= typename Traits::value_type;
 	using size_type			= std::size_t;
 	using difference_type	= std::ptrdiff_t;
-	using pointer			= value_type*;
+	using pointer			= std::conditional_t<_isMap, value_type*, const value_type*>;
 	using const_pointer		= const value_type*;
-	using reference			= value_type&;
+	using reference			= std::conditional_t<_isMap, value_type&, const value_type&>;
 	using const_reference	= const value_type&;
 
 protected:
-	using _NodeType		= typename Traits::node_type;
-	using _NodePointer	= typename Traits::node_pointer;
-
-	using _MyVal = BSTreeVal<value_type, size_type, difference_type, pointer, const_pointer, _NodeType>;
-
-	static constexpr bool _isMulti	= Traits::isMulti;
-	static constexpr bool _isMap	= Traits::isMap;
+	using _MyVal = BSTreeVal<
+		value_type,
+		size_type,
+		difference_type,
+		pointer,
+		const_pointer,
+		reference,
+		const_reference,
+		_NodeType
+	>;
 
 	enum class _CopyStrategy : bool {
 		Copy,
@@ -887,31 +904,31 @@ public:
 		_data.head = _NodeType::construct_head();
 	}
 
-	_BSTree(const key_compare& comp)
+	explicit _BSTree(const key_compare& comp)
 		: _data(), _comp(comp) {
 		_data.head = _NodeType::construct_head();
 	}
 
 	template<std::input_iterator It, std::sentinel_for<It> Se>
 	_BSTree(It first, Se last)
-		: _data(), _comp() {
-		this->_construct_range(std::move(first), std::move(last));
+		: _BSTree() {
+		this->insert(std::move(first), std::move(last));
 	}
 
 	template<std::input_iterator It, std::sentinel_for<It> Se>
 	_BSTree(It first, Se last, const key_compare& comp)
-		: _data(), _comp(comp) {
-		this->_construct_range(std::move(first), std::move(last));
+		: _BSTree(comp) {
+		this->insert(std::move(first), std::move(last));
 	}
 
 	_BSTree(std::initializer_list<value_type> initList)
-		: _data(), _comp() {
-		this->_construct_range(initList.begin(), initList.end());
+		: _BSTree() {
+		this->insert(initList.begin(), initList.end());
 	}
 
 	_BSTree(std::initializer_list<value_type> initList, const key_compare& comp)
-		: _data(), _comp(comp) {
-		this->_construct_range(initList.begin(), initList.end());
+		: _BSTree(comp) {
+		this->insert(initList.begin(), initList.end());
 	}
 
 	_BSTree(const _BSTree& other)
@@ -921,7 +938,7 @@ public:
 		guard.release();
 	}
 
-	_BSTree(_BSTree&& other) noexcept
+	_BSTree(_BSTree&& other)
 		: _data(), _comp(other._comp) { // Intentionally copy _comp
 		_data.head = _NodeType::construct_head();
 		_data.swap(other._data);
@@ -934,17 +951,19 @@ public:
 	_BSTree& operator=(const _BSTree& other) {
 		if (this != std::addressof(other)) {
 			this->clear();
-			this->_copy<_CopyStrategy::Copy>(other);
+
 			_comp = other._comp;
+			this->_copy<_CopyStrategy::Copy>(other);
 		}
 		return *this;
 	}
 
-	_BSTree& operator=(_BSTree&& other) noexcept {
+	_BSTree& operator=(_BSTree&& other) noexcept(std::is_nothrow_move_assignable_v<key_compare>) {
 		if (this != std::addressof(other)) {
 			this->clear();
-			_data.swap(other._data);
+
 			_comp = other._comp;
+			_data.swap(other._data);
 		}
 		return *this;
 	}
@@ -1343,10 +1362,6 @@ public:
 		return this->_erase(this->_equal_range(key));
 	}
 
-	/*
-		STL requires C++23 for heterogeneous look up.
-		Use with caution.
-	*/
 	template<class KeyT, class Comp = key_compare>
 		requires requires {
 			typename Comp::is_transparent;
@@ -1369,7 +1384,7 @@ public:
 		_data.size = 0;
 	}
 
-	void swap(_BSTree& other) noexcept {
+	void swap(_BSTree& other) noexcept(std::is_nothrow_swappable_v<key_compare>) {
 		// Swap with other
 		using std::swap;
 		if (this != std::addressof(other)) {
@@ -1511,7 +1526,7 @@ public:
 
 	node_handle extract(const_iterator where) {
 		// Extract node at where, return its node_handle
-		return node_handle::make(_data.extract(where));
+		return node_handle::_make(_data.extract(where));
 	}
 
 	node_handle extract(const key_type& key) {
@@ -1527,6 +1542,7 @@ public:
 	friend class _BSTree;
 
 	template<class OtherTraits, template<class...> class OtherVal>
+		requires std::same_as<_NodeType, typename OtherTraits::node_type>
 	void merge(_BSTree<OtherTraits, OtherVal>& other) {
 		// Merge with other
 		if constexpr (std::is_same_v<_BSTree, _BSTree<OtherTraits, OtherVal>>) {
@@ -1564,22 +1580,25 @@ public:
 	}
 
 	template<class OtherTraits, template<class...> class OtherVal>
+		requires std::same_as<_NodeType, typename OtherTraits::node_type>
 	void merge(_BSTree<OtherTraits, OtherVal>&& other) {
 		// Merge with other
 		this->merge(other);
 	}
 
 #ifdef DEBUG_MODE
-	void _node_print(_NodePointer node) {
+protected:
+	void _node_print(_NodePointer node) const {
 		if constexpr (_isMap) {
-			std::cout << "<" << node->value.first << ", " << std::fixed << std::setprecision(1) << node->value.second << ">";
+			std::cout << "<" << node->value.first << ", " << node->value.second << ">";
 		}
 		else {
 			std::cout << node->value;
 		}
 	}
 
-	void level_order(const char* sep, bool printRoot = false) {
+public:
+	void level_order(const char* sep, bool printRoot = false) const {
 		// Print subtree at node in level-order
 		_NodePointer root = _data.head->parent;
 		if (root->isNil) {
@@ -1600,7 +1619,7 @@ public:
 				}
 				else {
 					const auto key = Traits::key_from_node(node->parent->value);
-					std::cout << std::fixed << std::setprecision(1) << key << "]";
+					std::cout << key << "]";
 				}
 			}
 
@@ -1631,28 +1650,20 @@ public:
 	}
 #endif // DEBUG_MODE
 
-private:
-	template<std::input_iterator It, std::sentinel_for<It> Se>
-	void _construct_range(It first, Se last) {
-		// Construct from range [first, last)
-		_TreeConstructGuard<_MyVal> guard(std::addressof(_data));
-		this->insert(std::move(first), std::move(last));
-		guard.release();
-	}
-
+protected:
 	template<_CopyStrategy _strat>
 	_NodePointer _copy_node(_NodePointer node) {
 		// Construct new node by copying or moving node->value
-		const auto& val = node->value;
 		if constexpr (_strat == _CopyStrategy::Copy) {
+			const auto& val = node->value;
 			return _data.copy_node(node, val);
 		}
 		else {
+			auto& val = node->value;
 			if constexpr (_isMap) {
-				return _data.copy_node(
-					node,
+				return _data.copy_node(node,
 					std::pair<const key_type&, typename value_type::second_type&&>(
-						const_cast<key_type&>(val.first), std::move(val.second)
+						val.first, std::move(val.second)
 					)
 				);
 			}
@@ -1703,15 +1714,15 @@ private:
 	template<class KeyT>
 	[[nodiscard]] _NodeFindResult<_NodePointer> _find_lower_bound(const KeyT& key) const {
 		/*
-			Find the smallest (or leftmost in-order) node that is not less than key (or does not satisfy _comp(node value, key))
+			Find the smallest (or leftmost in-order) node that is not less than key (or does not satisfy _comp(node->value, key))
 
-			Traverse the whole path downwards from root until nullptr is reached.
+			Traverse the whole path downwards from root until head is reached.
 			At each node, perform exactly 01 comparison using _comp::operator() on key and node value.
 
 			Let N be the total number of nodes:
-			Best case:		O(1),		using 01 comparison (root case)
-			Worst case:		O(log2(N)), using log2(N) comparisons
-			Average case:	O(log2(N))
+			Best case:		O(log(N))
+			Worst case:		O(log(N))
+			Average case:	O(log(N))
 		*/
 		_NodeFindResult<_NodePointer> result{ { _data.head->parent, _NodeChild::RIGHT }, _data.head };
 
@@ -1759,7 +1770,7 @@ private:
 		if constexpr (_isMulti) {
 			if (hintNode->isNil) {
 				// Insert at end if >= last element
-				if (head->parent->isNil || static_cast<bool>(_comp(key, Traits::key_from_node(head->right->value)))) {
+				if (head->parent->isNil || !static_cast<bool>(_comp(key, Traits::key_from_node(head->right->value)))) {
 					return { { head->right, _NodeChild::RIGHT }, false };
 				}
 				// hintNode is this->end(), it must be closer to the end of equivalent nodes
@@ -1778,7 +1789,7 @@ private:
 			if (!static_cast<bool>(_comp(Traits::key_from_node(hintNode->value), key))) {
 				// key <= *hintNode
 				const _NodePointer prevNode = (--const_iterator(hintNode)).ptr;
-				if (static_cast<bool>(_comp(key, Traits::key_from_node(prevNode->value)))) {
+				if (!static_cast<bool>(_comp(key, Traits::key_from_node(prevNode->value)))) {
 					// key <= *hintNode and key >= *prevNode, insert here
 					if (prevNode->right->isNil) {
 						return { { prevNode, _NodeChild::RIGHT } , false };
@@ -1901,7 +1912,7 @@ private:
 			newNode = _BSTreeTempNodeGuard<_NodeType>(_data.head, std::forward<Args>(args)...).release();
 		}
 		else {
-			_BSTreeTempNodeGuard<_NodeType> guard(std::addressof(_data).head, std::forward<Args>(args)...); // Create temporary node for initial search
+			_BSTreeTempNodeGuard<_NodeType> guard(_data.head, std::forward<Args>(args)...); // Create temporary node for initial search
 
 			const auto& key = Traits::key_from_node(guard.node->value);
 			if constexpr (_isMulti) {
@@ -1940,7 +1951,7 @@ private:
 			newNode = _BSTreeTempNodeGuard<_NodeType>(_data.head, std::forward<Args>(args)...).release();
 		}
 		else {
-			_BSTreeTempNodeGuard<_NodeType> guard(std::addressof(_data).head, std::forward<Args>(args)...); // Create temporary node for initial search
+			_BSTreeTempNodeGuard<_NodeType> guard(_data.head, std::forward<Args>(args)...); // Create temporary node for initial search
 
 			result = this->_find_hint(hintNode, Traits::key_from_node(guard.node->value));
 			if constexpr (!_isMulti) {
@@ -2051,7 +2062,7 @@ private:
 		throw std::length_error("Max size exceeded!");
 	}
 
-private:
+protected:
 	_MyVal		_data;
 	key_compare	_comp; // Key comparator for keeping order
 };
