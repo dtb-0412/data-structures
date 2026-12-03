@@ -1,6 +1,8 @@
 #ifndef MAP_H
 #define MAP_H
 
+#include<stdexcept>
+
 #include"avl_tree.h"
 
 template<class DerivedT, class T1, class T2>
@@ -270,13 +272,13 @@ public:
 	template<class... Args>
 	iterator try_emplace_hint(const_iterator hint, const key_type& key, Args&&... args) {
 		// Insert with hint by constructing in place using args and copying from key, does not construct whole node unless key is absent
-		return iterator(this->_try_emplace_hint(hint.ptr, key, std::forward<Args>(args)...));
+		return iterator(this->_try_emplace_hint(hint.get_node(), key, std::forward<Args>(args)...));
 	}
 
 	template<class... Args>
 	iterator try_emplace_hint(const_iterator hint, key_type&& key, Args&&... args) {
 		// Insert with hint by constructing in place using args and moving from key, does not construct whole node unless key is absent
-		return iterator(this->_try_emplace_hint(hint.ptr, std::move(key), std::forward<Args>(args)...));
+		return iterator(this->_try_emplace_hint(hint.get_node(), std::move(key), std::forward<Args>(args)...));
 	}
 
 	using _BaseTree::insert;
@@ -312,13 +314,13 @@ public:
 	template<class MappedT>
 	iterator insert_or_assign_hint(const_iterator hint, const key_type& key, MappedT&& mapped) {
 		// Insert key-value pair if key is absent, otherwise assign mapped to the value mapped by key
-		return iterator(this->_insert_or_assign_hint(hint.ptr, key, std::forward<MappedT>(mapped)));
+		return iterator(this->_insert_or_assign_hint(hint.get_node(), key, std::forward<MappedT>(mapped)));
 	}
 
 	template<class MappedT>
 	iterator insert_or_assign_hint(const_iterator hint, key_type&& key, MappedT&& mapped) {
 		// Insert key-value pair if key is absent, otherwise assign mapped to the value mapped by key
-		return iterator(this->_insert_or_assign_hint(hint.ptr, std::move(key), std::forward<MappedT>(mapped)));
+		return iterator(this->_insert_or_assign_hint(hint.get_node(), std::move(key), std::forward<MappedT>(mapped)));
 	}
 
 	void swap(Map& other) noexcept(noexcept(_BaseTree::swap(other))) {

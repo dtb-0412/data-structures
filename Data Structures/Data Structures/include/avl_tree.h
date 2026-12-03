@@ -73,6 +73,8 @@ public:
 
 	node_pointer insert(const _NodeLocation<node_pointer> location, node_pointer newNode) noexcept {
 		// Insert newNode at location
+		_BaseVal::invalidate_bfs_cache();
+
 		++size;
 
 		newNode->height = 1;
@@ -103,9 +105,11 @@ public:
 
 	node_pointer extract(_BSTreeConstIterator<_AVLTreeCore> where) noexcept {
 		// Extract node pointed by where
+		_BaseVal::invalidate_bfs_cache();
+
 		--size;
 
-		const node_pointer extracted = where.ptr; // UB: where == _BSTree::end()
+		const node_pointer extracted = where.get_node(); // UB: where == _BSTree::end()
 		if (size == 0) { // Extract final node
 			head->left		= head;
 			head->right		= head;
@@ -114,10 +118,10 @@ public:
 		}
 		
 		if (extracted == head->left) { // Extract leftmost node
-			head->left = (++_BSTreeConstIterator(where)).ptr;
+			head->left = (++_BSTreeConstIterator(where)).get_node();
 		}
 		if (extracted == head->right) { // Extract rightmost node
-			head->right = (--_BSTreeConstIterator(where)).ptr;
+			head->right = (--_BSTreeConstIterator(where)).get_node();
 		}
 
 		node_pointer fixNode = head;

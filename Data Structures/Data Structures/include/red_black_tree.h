@@ -68,6 +68,8 @@ public:
 
 	node_pointer insert(const _NodeLocation<node_pointer> location, node_pointer newNode) noexcept {
 		// Insert newNode at location
+		_BaseVal::invalidate_bfs_cache();
+
 		++size;
 
 		newNode->color	= _NodeColor::RED; // Inserted node must be red
@@ -99,9 +101,11 @@ public:
 
 	node_pointer extract(_BSTreeConstIterator<_RBTreeCore> where) noexcept {
 		// Extract node pointer by where
+		_BaseVal::invalidate_bfs_cache();
+
 		--size;
 
-		const node_pointer extracted = where.ptr;
+		const node_pointer extracted = where.get_node();
 		++where; // Advance iterator for return
 
 		node_pointer fixNode;
@@ -115,7 +119,7 @@ public:
 			fixNode = currNode->left;
 		}
 		else {
-			currNode	= where.ptr;
+			currNode	= where.get_node();
 			fixNode		= currNode->right;
 		}
 
