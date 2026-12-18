@@ -1,12 +1,7 @@
 #ifndef DEQUE_H
 #define DEQUE_H
 
-#ifdef DEBUG_MODE
-#include<format>
-#include<iostream>
-#include<string>
-#include<vector>
-#endif // DEBUG_MODE
+#include<bit>
 
 #include"compare.hpp"
 #include"memory.hpp"
@@ -651,11 +646,10 @@ public:
 
 	iterator insert(const_iterator where, const size_type count, const T& val) {
 		// Insert count * val at where
-		if (count == 0) {
-			return;
-		}
-
 		const auto offset = static_cast<size_type>(where - this->begin());
+		if (count == 0) {
+			return this->begin() + offset;
+		}
 
 		const auto oldSize		= _data.size;
 		const auto remaining	= oldSize - offset;
@@ -987,55 +981,6 @@ public:
 		myMapSize	= newMapSize;
 		myIndex		%= _blockSize;
 	}
-
-#ifdef DEBUG_MODE
-	void print_map() const {
-		const auto& myMap		= _data.map;
-		const auto& myMapSize	= _data.mapSize;
-		if (myMapSize == 0) {
-			std::cout << "Empty\n";
-			return;
-		}
-
-		const auto firstBlock = _data.get_block_offset(_data.index);
-		std::vector<std::string> blocks(myMapSize);
-
-		auto i = firstBlock;
-		auto j = 0;
-		for (i = firstBlock; i < myMapSize; ++i) {
-			if (_data.map[i]) {
-				blocks[i] = std::format("{}", j++);
-			}
-			else {
-				blocks[i] = " ";
-			}
-		}
-		for (i = 0; i < firstBlock; ++i) {
-			if (_data.map[i]) {
-				blocks[i] = std::format("{}", j++);
-			}
-			else {
-				blocks[i] = " ";
-			}
-		}
-
-		for (i = 0; i < myMapSize; ++i) {
-			std::cout << " " << i << " ";
-		}
-		std::cout << "\n";
-
-		for (i = 0; i < myMapSize; ++i) {
-			std::cout << "[" << blocks[i] << "]";
-		}
-		std::cout
-			<< "\nT size:         " << sizeof(T)
-			<< "\nBlock size:     " << _blockSize
-			<< "\nMap size:       " << _data.mapSize
-			<< "\nDeque size:     " << _data.size
-			<< "\nIndex in map:   " << _data.index
-			<< "\nIndex in block: " << _data.index % _blockSize << "\n";
-	}
-#endif // DEBUG_MODE
 
 private:
 	template<class... Args>

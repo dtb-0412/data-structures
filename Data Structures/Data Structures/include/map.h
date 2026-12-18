@@ -5,6 +5,13 @@
 
 #include"avl_tree.h"
 
+struct MapDefaultPrint {
+	template<concepts::printable T, concepts::printable U>
+	void operator()(std::ostream& os, const std::pair<const T, U>& val) const {
+		os << "[" << val.first << ": " << val.second << "]";
+	}
+};
+
 template<class DerivedT, class T1, class T2>
 struct _NodeHandleMapBase {
 	using key_type		= T1;
